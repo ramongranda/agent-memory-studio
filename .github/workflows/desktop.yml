@@ -1,9 +1,9 @@
 name: Desktop
 on:
   push:
-    paths: ['apps/desktop/**', 'apps/web/**', 'crates/**', '.github/workflows/desktop.yml']
+    paths: ['scripts/studio-update*', 'apps/desktop/**', 'apps/web/**', 'crates/**', '.github/workflows/desktop.yml']
   pull_request:
-    paths: ['apps/desktop/**', 'apps/web/**', 'crates/**', '.github/workflows/desktop.yml']
+    paths: ['scripts/studio-update*', 'apps/desktop/**', 'apps/web/**', 'crates/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,3 +51,20 @@ jobs:
           name: Studio-${{ runner.os }}-x64
           path: apps/desktop/target/package/*
           if-no-files-found: error
+  provenance:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: desktop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: Studio-*
+          path: packages
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: 'packages/*/*'
+          create-storage-record: false

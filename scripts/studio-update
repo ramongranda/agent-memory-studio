@@ -1,0 +1,55 @@
+#!/bin/sh
+# Install only verified main-branch artifacts from the Studio desktop workflow.
+set -eu
+umask 077
+repo=ramongranda/agent-memory-studio
+case "$(uname -s):$(uname -m)" in
+  Linux:x86_64) platform=Linux; name=agent-memory-studio-linux-amd64.deb ;;
+  *) echo 'Unsupported desktop platform' >&2; exit 1 ;;
+esac
+gh=${STUDIO_GH:-gh}
+"$gh" attestation verify --help >/dev/null
+base="$HOME/.local/share/agent-memory-studio"
+mkdir -p "$base" "$HOME/.local/bin"
+if [ "${1:-}" = --enable ]; then
+  mkdir -p "$HOME/.config/systemd/user"
+  install -m755 "$0" "$base/update"
+  cat >"$HOME/.config/systemd/user/studio-update.service" <<UNIT
+[Service]
+Type=oneshot
+Environment="STUDIO_GH=$(command -v "$gh")"
+ExecStart=%h/.local/share/agent-memory-studio/update
+UNIT
+  cat >"$HOME/.config/systemd/user/studio-update.timer" <<'UNIT'
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl --user daemon-reload
+  systemctl --user enable --now studio-update.timer
+  exit
+fi
+run=$("$gh" run list -R "$repo" -w desktop.yml -b main -e push -s success -L 1 --json databaseId --jq '.[0].databaseId')
+case "$run" in ''|*[!0-9]*) echo "No verified build candidate" >&2; exit 1;; esac
+sha=$("$gh" run view "$run" -R "$repo" --json headSha --jq .headSha)
+test "${#sha}" = 40
+if [ -f "$base/run" ] && [ "$(cat "$base/run")" -ge "$run" ]; then exit 0; fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+"$gh" run download "$run" -R "$repo" -n "Studio-$platform-x64" -D "$tmp"
+file="$tmp/$name"
+"$gh" attestation verify "$file" -R "$repo" --signer-workflow "$repo/.github/workflows/desktop.yml" --source-ref refs/heads/main --source-digest "$sha" --deny-self-hosted-runners
+if [ "${1:-}" = --verify-only ]; then exit; fi
+dpkg-deb -x "$file" "$tmp/root"
+src="$tmp/root/usr"
+for bin in agent-memory-studio amk-dashboard; do
+  install -m755 "$src/bin/$bin" "$HOME/.local/bin/$bin.$run"
+  mv -f "$HOME/.local/bin/$bin.$run" "$HOME/.local/bin/$bin"
+done
+install -Dm644 "$src/share/pixmaps/agent-memory-studio.png" "$HOME/.local/share/icons/hicolor/1024x1024/apps/agent-memory-studio.png"
+mkdir -p "$HOME/.local/share/applications"
+sed 's|^Exec=.*|Exec="'"$HOME"'/.local/bin/agent-memory-studio"|' "$src/share/applications/agent-memory-studio.desktop" > "$HOME/.local/share/applications/agent-memory-studio.desktop"
+printf '%s\n' "$run" > "$base/run"
