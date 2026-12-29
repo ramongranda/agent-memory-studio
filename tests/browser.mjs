@@ -39,12 +39,31 @@ for (const [dir, skill] of [
     "---\ndescription: Test skill\n---\n",
   );
 }
+mkdirSync(resolve(tmp, "tasks"));
+const now = Math.floor(Date.now() / 1000);
+writeFileSync(
+  resolve(tmp, "tasks/test.json"),
+  JSON.stringify({
+    agent: "codex",
+    kind: "build",
+    started: now - 5,
+    updated: now,
+    status: "done",
+    args: "private",
+  }),
+);
+writeFileSync(
+  resolve(tmp, "devops.json"),
+  JSON.stringify({ checks: [{ status: "ok", detail: "private" }] }),
+);
 const server = spawn("../../target/debug/amk-dashboard", ["--offline"], {
   env: {
     ...process.env,
     AMK_DASHBOARD_PORT: "0",
     AMK_REPO: amk,
     SKYVEKTOR_REPO: sky,
+    STUDIO_STATE: tmp,
+    STUDIO_DEVOPS_REPORT: resolve(tmp, "devops.json"),
   },
 });
 let browser;
@@ -52,6 +71,14 @@ try {
   const [line] = await once(server.stdout, "data");
   const url = line.toString().trim();
   const errors = [];
+  assert.equal((await fetch(url + "api/v1/live")).status, 403);
+  const live = await (
+    await fetch(url + "api/v1/live", { headers: { "x-amk-dashboard": "1" } })
+  ).json();
+  assert.equal(live.schema, "agent.live.v1");
+  assert.equal(live.sources.devops.checks.ok, 1);
+  assert.equal(live.tasks[0].status, "done");
+  assert(!JSON.stringify(live).includes("private"));
   assert.equal((await fetch(url + "api/overview")).status, 403);
   assert.equal(
     (
@@ -124,6 +151,11 @@ try {
   await p.locator(".large summary").first().click();
   assert.equal(await p.locator(".large tbody tr").count(), 20);
   await p.locator(".large summary").first().click();
+  await p.locator('nav a[href="#agentes"]').click();
+  await p.getByText("codex · Compilación").waitFor();
+  await p.getByLabel("Filtrar tareas por estado").selectOption("failed");
+  await p.getByText("Sin tareas con ese estado.").waitFor();
+  await p.getByLabel("Filtrar tareas por estado").selectOption("");
   mkdirSync("target/screens", { recursive: true });
   for (const width of [1440, 1024, 768, 390, 320]) {
     await p.setViewportSize({ width, height: 900 });

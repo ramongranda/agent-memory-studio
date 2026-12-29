@@ -31,6 +31,7 @@ jobs:
       - run: npm --prefix apps/web ci
       - run: npm --prefix apps/web run build
       - run: cargo fmt --manifest-path apps/desktop/Cargo.toml --check
+      - run: cargo build --release --locked --bin amk-dashboard --target-dir apps/desktop/target
       - run: cargo build --manifest-path apps/desktop/Cargo.toml --release --locked
       - name: Launch Linux window and package
         if: runner.os == 'Linux'
@@ -44,7 +45,7 @@ jobs:
           $proc = Start-Process apps/desktop/target/release/agent-memory-studio.exe -ArgumentList '--offline','--smoke-test' -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw "Window test failed with exit code $($proc.ExitCode)" }
           New-Item -ItemType Directory -Path apps/desktop/target/package -Force
-          Compress-Archive -Path apps/desktop/target/release/agent-memory-studio.exe,LICENSE -DestinationPath apps/desktop/target/package/agent-memory-studio-windows-x64.zip
+          Compress-Archive -Path apps/desktop/target/release/agent-memory-studio.exe,apps/desktop/target/release/amk-dashboard.exe,LICENSE -DestinationPath apps/desktop/target/package/agent-memory-studio-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Studio-${{ runner.os }}-x64

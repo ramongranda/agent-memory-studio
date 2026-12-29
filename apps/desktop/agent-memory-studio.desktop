@@ -6,4 +6,4 @@ Comment[es]=Consulta informes de Agent Memory Kit y SkyVektor
 Exec=agent-memory-studio
 Icon=agent-memory-studio
 Terminal=false
-Categories=Development;Utility;
+Categories=Development;

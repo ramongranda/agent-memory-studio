@@ -54,7 +54,7 @@ const info = [
   "Inventario del proyecto y resultados del piloto de AMK.",
   "Instrucciones disponibles en los dos repositorios.",
   "Procedimientos recurrentes pendientes de revisión humana.",
-  "Cobertura de las pruebas por cliente.",
+  "Actividad registrada y resultados de pruebas por cliente.",
   "Compara estrategias sobre los mismos escenarios simulados.",
   "Resultados sintéticos y comparación histórica de latencia.",
   "Hallazgos de la última auditoría de skills.",
@@ -552,6 +552,208 @@ function Learning() {
   );
 }
 
+const activityStates = {
+  running: "En ejecución",
+  done: "Terminada",
+  failed: "Fallida",
+  interrupted: "Interrumpida",
+};
+const kinds = {
+  build: "Compilación",
+  test: "Pruebas",
+  review: "Revisión",
+  sync: "Sincronización",
+  deploy: "Despliegue",
+  analysis: "Análisis",
+};
+type Live = {
+  schema: "agent.live.v1";
+  at: number;
+  sources: {
+    amk: { available: boolean; skills: number; audit: number | null };
+    sky: {
+      available: boolean;
+      skills: number;
+      runs: number;
+      modified: number | null;
+    };
+    devops: {
+      checks: null | { ok: number; error: number; skip: number };
+      modified: number | null;
+    };
+  };
+  tasks: {
+    agent: string;
+    kind: keyof typeof kinds;
+    started: number;
+    updated: number;
+    status: keyof typeof activityStates;
+  }[];
+};
+
+function Activity({ compact = false }: { compact?: boolean }) {
+  const [live, setLive] = useState<Live | null>(null);
+  const [stale, setStale] = useState(false);
+  const [filter, setFilter] = useState("");
+  useEffect(() => {
+    let stopped = false;
+    let timer: number;
+    async function poll() {
+      try {
+        const response = await fetch("/api/v1/live", {
+          headers: { "x-amk-dashboard": "1" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) throw Error();
+        const value: Live = await response.json();
+        if (value.schema !== "agent.live.v1") throw Error();
+        if (!stopped) {
+          setLive(value);
+          setStale(false);
+        }
+      } catch {
+        if (!stopped) setStale(true);
+      } finally {
+        if (!stopped) timer = window.setTimeout(poll, 5000);
+      }
+    }
+    poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, []);
+  const tasks = live?.tasks.filter((t) => !filter || t.status === filter) ?? [];
+  const active = live?.tasks.filter((t) => t.status === "running").length ?? 0;
+  const sources = live?.sources;
+  const checks = sources?.devops.checks;
+  return (
+    <Card
+      title="Actividad de agentes"
+      wide="activity"
+      action={compact ? <Jump i={4} label="Ver actividad" /> : null}
+    >
+      <p className="activity-note">
+        {stale
+          ? "Sin conexión · Últimos datos recibidos"
+          : !live
+            ? "Consultando actividad…"
+            : "Actualizado a las " +
+              new Date(live.at * 1000).toLocaleTimeString("es-ES")}
+      </p>
+      {live && (
+        <>
+          {compact ? (
+            <p>
+              {active === 0
+                ? "Sin tareas registradas en ejecución"
+                : active === 1
+                  ? "1 tarea en ejecución"
+                  : active + " tareas en ejecución"}{" "}
+              · {live.tasks.length} en el historial visible
+            </p>
+          ) : (
+            <>
+              <div className="sources">
+                <div>
+                  <b>Agent Memory Kit</b>
+                  <p>
+                    {sources?.amk.available
+                      ? sources.amk.skills + " skills"
+                      : "Catálogo no disponible"}
+                  </p>
+                  <small>
+                    {sources?.amk.audit
+                      ? "Auditoría · " + date(sources.amk.audit)
+                      : "Sin auditoría"}
+                  </small>
+                </div>
+                <div>
+                  <b>SkyVektor</b>
+                  <p>
+                    {sources?.sky.available
+                      ? sources.sky.skills + " skills"
+                      : "Catálogo no disponible"}
+                  </p>
+                  <small>
+                    {sources?.sky.modified
+                      ? sources.sky.runs +
+                        " simulaciones · " +
+                        date(sources.sky.modified)
+                      : "Sin matriz"}
+                  </small>
+                </div>
+                <div>
+                  <b>Agent DevOps Kit</b>
+                  <p>
+                    {checks
+                      ? checks.ok + " correctas · " + checks.error + " errores"
+                      : "Sin diagnóstico válido"}
+                  </p>
+                  <small>
+                    {checks && sources?.devops.modified
+                      ? checks.skip +
+                        " omitidas · " +
+                        date(sources.devops.modified)
+                      : "Importa el informe de doctor"}
+                  </small>
+                </div>
+              </div>
+              <div className="row activity-controls">
+                <h3>Últimas 24 horas</h3>
+                <select
+                  aria-label="Filtrar tareas por estado"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  <option value="">Todos los estados</option>
+                  {Object.entries(activityStates).map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {tasks.length === 0 ? (
+                <Empty>
+                  {filter
+                    ? "Sin tareas con ese estado."
+                    : "Sin tareas registradas. Usa amk-dashboard track para registrar una ejecución."}
+                </Empty>
+              ) : (
+                tasks.map((t, index) => (
+                  <div className="entry task" key={index}>
+                    <div>
+                      <b>
+                        {t.agent} · {kinds[t.kind]}
+                      </b>
+                      <p>
+                        {date(t.started)} · {format(t.updated - t.started)} s
+                      </p>
+                    </div>
+                    <strong
+                      className={
+                        t.status === "running" && !stale ? "running" : ""
+                      }
+                    >
+                      {activityStates[t.status]}
+                    </strong>
+                  </div>
+                ))
+              )}
+              <Evidence>
+                Hasta 32 tareas registradas con amk-dashboard track. Una tarea
+                se marca como interrumpida tras 15 segundos sin señal. Las
+                simulaciones y auditorías se leen de archivos locales.
+              </Evidence>
+            </>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
 function Screens({ d, i }: { d: Data; i: number }) {
   const measured = Object.values(d.report?.clients || {}).filter(
     (c) => c.status === "measured",
@@ -576,7 +778,7 @@ function Screens({ d, i }: { d: Data; i: number }) {
   );
   const clients = (
     <Card
-      title="Agentes"
+      title="Pruebas por cliente"
       wide="small"
       action={i === 0 ? <Jump i={4} label="Ver todos" /> : null}
     >
@@ -733,6 +935,7 @@ function Screens({ d, i }: { d: Data; i: number }) {
   if (i === 4)
     return (
       <>
+        {!portable && <Activity />}
         {clients}
         <Card title="Cómo se evalúa">
           <p>
@@ -774,6 +977,7 @@ function Screens({ d, i }: { d: Data; i: number }) {
   return (
     <div className="grid">
       {metrics}
+      {!portable && <Activity compact />}
       {chart}
       {clients}
       {note}

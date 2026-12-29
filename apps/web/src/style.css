@@ -906,3 +906,42 @@ dialog > .row:first-child {
     padding: var(--s2);
   }
 }
+
+.activity {
+  grid-column: 1 / -1;
+}
+.activity-note,
+.activity small,
+.task p {
+  color: var(--muted);
+  font-size: var(--xs);
+}
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--s3);
+  margin-block: var(--s4) var(--s6);
+}
+.sources > div {
+  padding: var(--s4);
+  border-radius: var(--s3);
+  background: var(--bg);
+}
+.activity-controls,
+.task {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+.task strong {
+  font-size: var(--sm);
+}
+.task .running {
+  background: var(--sage);
+  color: var(--green);
+  padding: var(--s1) var(--s3);
+  border-radius: var(--radius);
+}
