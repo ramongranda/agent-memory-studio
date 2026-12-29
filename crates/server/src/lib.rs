@@ -1,3 +1,4 @@
+pub mod live;
 mod mobile;
 use axum::{
     extract::{Request, State},
@@ -65,6 +66,7 @@ async fn page(State(limit): State<Arc<Semaphore>>, req: Request) -> Result<Respo
         .try_acquire()
         .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
     match req.uri().path() {
+        "/api/v1/live" => Ok(axum::Json(live::snapshot(&overview(true).await)).into_response()),
         "/movil.json" => Ok((
             [(
                 header::CONTENT_DISPOSITION,
@@ -103,6 +105,7 @@ pub async fn start(
         .route("/", get(|| async { Html(INDEX) }))
         .route("/api/patterns", get(page))
         .route("/api/overview", get(page))
+        .route("/api/v1/live", get(page))
         .route("/movil.json", get(page))
         .route("/informe.html", get(page))
         .with_state(Arc::new(Semaphore::new(2)))
