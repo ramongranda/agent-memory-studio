@@ -1,0 +1,62 @@
+# Studio activity, pairing and reviews
+
+## Track a task
+
+Open **Agentes** in the web or desktop panel. To register an execution, wrap a command you already intend to run. For example, from a Rust checkout run the following.
+
+```sh
+amk-dashboard track codex test -- cargo test --locked
+```
+
+The wrapper forwards the command's standard streams and exit code. Agent labels are self-reported. Supported labels are `codex`, `copilot`, `opencode`, `claude` and `local`. Task kinds are `build`, `test`, `review`, `analysis`, `sync` and `deploy`. Studio does not discover unrelated processes or capture arguments, output or prompts.
+
+The tracker records the label, kind, timestamps and status in `~/.agent-memory-studio/tasks`. Set `STUDIO_STATE` to change the parent directory for all Studio processes. The tracker writes every three seconds. A gap longer than 15 seconds marks a running task as interrupted. That status describes the tracker only. A child process could still be running. The panel shows up to 32 entries from the last 24 hours, with running tasks first. Old tracker files are cleaned up on the next tracked execution.
+
+## Read the unified API
+
+Use the loopback address printed by `amk-dashboard`. The client sends the `x-amk-dashboard` header for all local API calls. The following example assumes port 4178.
+
+```sh
+curl -fsS -H 'x-amk-dashboard: 1' http://127.0.0.1:4178/api/v1/live
+```
+
+`agent.live.v1` returns the observation time, registered tasks and source summaries for AMK, SkyVektor and [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit). Studio refreshes every five seconds while the overview or activity view is open. The dates on the source cards refer to the underlying files. An old diagnostic can remain visible when a service is unavailable.
+
+DevOps Kit's `doctor --json` contacts configured services using your credentials. Studio never schedules that call. To display an existing report, set `STUDIO_DEVOPS_REPORT` to its absolute path or place it in `~/.agent-memory-studio/devops.json`. To explicitly refresh it from a trusted shell on Linux or macOS with DevOps Kit installed, run the following.
+
+```sh
+mkdir -p "$HOME/.agent-memory-studio"
+(umask 077 && agent-devops-kit doctor --json > "$HOME/.agent-memory-studio/devops.json")
+```
+
+Checks are aggregated into ok, error and skip counts. Names and diagnostic details are omitted. An unsuccessful exit can still produce a valid diagnostic. The dashboard does not contact the services or read their tokens.
+
+## Pair an Android or iOS reader
+
+1. On a trusted private network choose the computer's private IPv4 address and an unused port. Replace the example address with your own. Create the file in a private folder outside any repository.
+2. Keep the command running. Transfer the generated JSON privately to your device and select **Conectar**. Only open a file from the computer you intend to pair with.
+3. Delete both copies after pairing. Anyone with the file and network access can use its capability until expiry. Close the command with Ctrl+C to revoke access on every device. **Desconectar** stops the local reader only.
+
+```sh
+amk-dashboard pair 192.168.1.20:4699 "$HOME/studio.pair.json"
+```
+
+Each session uses a fresh TLS certificate and random bearer token. No public or wildcard IPv4 bind is accepted. The dashboard itself stays on loopback. The pairing listener only serves the mobile report at `GET /v1/mobile` and rejects decisions in read mode. The report includes activity labels and aggregate DevOps counts in **Agentes**. The mobile app polls every five seconds in the foreground for up to an hour. When disconnected it retains the last report in memory and marks the connection state. File import remains available independently.
+
+For a USB-connected test Android device, use `adb reverse tcp:4699 tcp:4699` and bind Studio to `127.0.0.1:4699`. Remove the forwarding rule with `adb reverse --remove tcp:4699` afterwards.
+
+## Request one decision
+
+Use a separate session for one short, non-sensitive request. The subject appears on the phone and may appear in shell history. Use a new private file each time.
+
+```sh
+amk-dashboard review 192.168.1.20:4700 "$HOME/review.pair.json" "Review the Studio test plan for revision abc123"
+```
+
+Open the file with **Conectar**. Confirm approval or rejection. The first valid decision wins. The session expires after five minutes. It exposes the review subject without the normal dashboard data. The command exits successfully only after an affirmative decision. Rejection, timeout and cancellation fail closed. Studio does not run a remote command, identify the human holding the file, approve a GitHub pull request or override any repository permission. Check the original terminal if delivery is uncertain.
+
+## Explore memory and skills
+
+**Memoria** uses the scoped AMK inventory. Set `STUDIO_VAULT` to its matching local Markdown vault to enable relationship discovery. Studio scans up to 500 inventory entries under the matching project scope and up to 8 MB total. Only links between known notes are returned. The graph understands simple wikilinks, aliases and heading fragments. It is not a full Markdown parser.
+
+**Skills** uses `GET /api/v1/skills` on loopback. It reads descriptions from AMK, SkyVektor, [ECC](https://github.com/affaan-m/ECC) and Studio. Set `ECC_REPO` and `STUDIO_REPO` when the checkouts are outside `~/workspaces`. It compares direct SKILL.md copies for Codex, Copilot, OpenCode and Claude. Plugin discovery is separate. Favorites belong to the current web origin and can reset with a new port or private session. Use the [AMK installer](https://github.com/ramongranda/agent-memory-kit/blob/main/docs/skills.md) to modify managed copies. Catalog browsing never executes a skill or installs a hook.

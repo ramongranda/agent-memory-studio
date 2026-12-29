@@ -2,14 +2,14 @@
 
 The Android app uses Kotlin and Jetpack Compose (API 26+). The iPhone and iPad app uses SwiftUI (iOS 17+). Both open the same offline snapshot. The Rust exporter and the two apps run without Python.
 
-## Read a report
+## Read a saved report
 
 1. Open the local dashboard and select **Para móvil**. The browser saves `AMK-movil.json` from `/movil.json`.
 2. Transfer the file privately to the device. Keep the dashboard bound to loopback.
 3. Choose **Importar** and select the JSON document. Check **Informe importado** and the timestamp. Open **Skills** to search the catalog.
 4. To update the data, export and import again. **Ver ejemplo** restores the bundled sample.
 
-The readers keep the current report in memory. The original download and any transferred copies remain in the file system until you remove them. The file can include skill names, descriptions and benchmark results. Review it before sharing. Scoped note filenames, private patterns, pilot counts and detailed audit findings stay out of the export. There is no live sync or remote control.
+The readers keep the current report in memory. The original download and any transferred copies remain in the file system until you remove them. The file can include skill names, descriptions and benchmark results. Review it before sharing. Scoped note filenames, private patterns, pilot counts and detailed audit findings stay out of the export. Use [pairing](LIVE.md#pair-an-android-or-ios-reader) for live updates or a separate [review session](LIVE.md#request-one-decision) to send one decision.
 
 ## Compatibility
 

@@ -12,4 +12,6 @@ This version describes what Studio reads. The upstream projects release independ
 
 The optional AMK command receives `--repo` and the configured AMK path. The web panel requests inventory and pilot status, plus patterns on demand. Offline mode and file exports skip these calls.
 
+The [live guide](../LIVE.md) documents the v1 source summaries, optional paired task activity and direct skill comparison.
+
 The server embeds its web client. The independently released mobile readers consume [amk.mobile.v1](mobile-v1/example.json) via a user-selected file. Follow the [compatibility rules](../MOBILE.md#compatibility) before changing that format. Introduce a new adapter version and test both checkouts when an upstream input changes incompatibly.

@@ -1,6 +1,8 @@
 # Agent Memory Studio
 
-A local, read-only [React](https://github.com/facebook/react) and [TypeScript](https://github.com/microsoft/TypeScript) dashboard served by [Rust](https://github.com/rust-lang/rust) and [Axum](https://github.com/tokio-rs/axum). [Vite](https://github.com/vitejs/vite) builds one HTML file embedded in the binary. The [design specification](design/DESIGN.md) covers the Spanish interface, responsive layouts and accessibility checks.
+A local [React](https://github.com/facebook/react) and [TypeScript](https://github.com/microsoft/TypeScript) dashboard served by [Rust](https://github.com/rust-lang/rust) and [Axum](https://github.com/tokio-rs/axum). [Vite](https://github.com/vitejs/vite) builds one HTML file embedded in the binary. The [design specification](design/DESIGN.md) covers the Spanish interface, responsive layouts and accessibility checks.
+
+[Live activity, pairing and single-use reviews](LIVE.md) · [Verified installation and updates](DESKTOP.md#verified-installation-and-optional-updates)
 
 ## Agent ecosystem
 
@@ -10,10 +12,10 @@ Agent is a family of tools for coding agents. Choose the components that fit you
 | --- | --- |
 | [Agent Memory Kit](https://github.com/ramongranda/agent-memory-kit) | Share scoped Markdown memory across coding agents and manage local credentials. |
 | [SkyVektor](https://github.com/ramongranda/skyvektor) | Test desktop workflows in a simulator and compare scripted runs. |
-| [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) **(this repository)** | Explore AMK and SkyVektor results on Windows, Linux and the web. Read exported snapshots on Android and iOS. |
+| [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) **(this repository)** | Explore AMK and SkyVektor results on Windows, Linux, macOS and the web. Read exported snapshots on Android and iOS. |
 | [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit) | Connect agents to Jenkins, Jira, Confluence, GitHub Actions and SonarQube through MCP. |
 
-Studio reads local reports from AMK and SkyVektor. The optional AMK CLI supplies scoped data to the web panel. The mobile readers open exported files offline. DevOps Kit runs separately.
+Studio reads local reports from AMK and SkyVektor. The optional AMK CLI supplies scoped data to the web panel. The mobile readers support offline files and temporary live sessions. DevOps Kit runs separately.
 
 ![Portable overview with synthetic client scores and the paired latency chart](design/preview.png)
 
@@ -21,7 +23,7 @@ Studio reads local reports from AMK and SkyVektor. The optional AMK CLI supplies
 
 ## Desktop apps
 
-[Download Windows and Linux builds](https://github.com/ramongranda/agent-memory-studio/actions/workflows/desktop.yml) or [build locally](DESKTOP.md). The desktop window uses [Tao](https://github.com/tauri-apps/tao) and [Wry](https://github.com/tauri-apps/wry) to display the same local dashboard.
+[Download Windows, Linux and macOS builds](https://github.com/ramongranda/agent-memory-studio/actions/workflows/desktop.yml) or [build locally](DESKTOP.md). The desktop window uses [Tao](https://github.com/tauri-apps/tao) and [Wry](https://github.com/tauri-apps/wry) to display the same local dashboard.
 
 ## Build and run
 
@@ -37,7 +39,7 @@ Open the printed loopback address. Stop the process with Ctrl+C. To use a persis
 
 ## Mobile apps
 
-Choose **Para móvil** to download a snapshot for Android or iOS. See the [mobile guide](MOBILE.md) for import, privacy, compatibility and build instructions.
+Use **Conectar** for a [temporary live connection](LIVE.md). Choose **Para móvil** to download a snapshot for Android or iOS. See the [mobile guide](MOBILE.md) for import, privacy, compatibility and build instructions.
 
 The native clients use [Jetpack Compose](https://github.com/androidx/androidx) on Android and SwiftUI on iOS. The iOS project is generated with [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
@@ -46,7 +48,7 @@ The native clients use [Jetpack Compose](https://github.com/androidx/androidx) o
 - The skills catalog reads the two local skills directories. The latency comparison reads the historical AMK experiment in `eval/reports/paired-latency.json`. Each point is the median of 15 consecutive responses, with a separate table.
 - Client scores and findings use the existing `target/skill-audit/report.json` snapshot. Refresh it using the audit tools in the AMK checkout. The dashboard reload button reads the latest files. It does not rerun paid model calls.
 - The simulated comparison reads `skyvektor/target/matrix-scripted.jsonl`. Generate that optional artifact with the existing SkyVektor matrix tool in its own checkout. Compare equally sized groups from the same experiment.
-- The optional local CLI supplies scoped note filenames, aggregate pilot counts and, on request, pattern summaries. Missing inputs produce empty states. No note bodies, UI captures, approval actions or credentials are requested.
+- The optional local CLI supplies scoped note filenames, aggregate pilot counts and, on request, pattern summaries. Missing inputs produce empty states. The optional graph reads local Markdown only under the configured STUDIO_VAULT and sends scoped edges to the dashboard. The dashboard never receives note bodies or credentials.
 - The server binds to 127.0.0.1. Use a trusted local machine. This is not a network authentication service. The portable HTML download opens in a browser with JavaScript enabled, including offline. It includes catalog descriptions and benchmark numbers. It excludes scoped filenames, pilot counts, private patterns and audit findings. Review the file before sharing it. Mobile file viewers may require opening it in a full browser.
 
 ## Validation
