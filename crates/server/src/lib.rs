@@ -1,3 +1,4 @@
+mod graph;
 pub mod live;
 mod mobile;
 pub async fn paired_report() -> Value {
@@ -258,7 +259,7 @@ async fn overview(export: bool) -> Value {
         })
         .collect();
     json!({"latency":latency_rows,"at":time::OffsetDateTime::now_utc().unix_timestamp(),"modified":modified,"skills":skills,"runs":runs,
-        "report":report,"notes":if inv["status"]=="ok"{Some(names)}else{None},"counts":pilot["counts"]})
+        "report":report,"edges":graph::edges(&inv),"notes":if inv["status"]=="ok"{Some(names)}else{None},"counts":pilot["counts"]})
 }
 
 #[cfg(test)]

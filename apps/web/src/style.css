@@ -945,3 +945,39 @@ dialog > .row:first-child {
   padding: var(--s1) var(--s3);
   border-radius: var(--radius);
 }
+.knowledge {
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+  flex-wrap: wrap;
+  padding-block: var(--s4);
+}
+.knowledge button {
+  white-space: normal;
+  height: auto;
+  padding: var(--s3);
+  max-width: 100%;
+}
+.branches {
+  border-inline-start: 2px solid var(--line);
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--s2);
+  max-height: 24rem;
+  overflow: auto;
+}
+.branches button {
+  margin-inline: var(--s4);
+  position: relative;
+  background: var(--soft);
+  color: var(--blue);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.branches button:before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  width: var(--s4);
+  border-top: 2px solid var(--line);
+}

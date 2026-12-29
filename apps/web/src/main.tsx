@@ -62,6 +62,7 @@ const info = [
 type Run = { arm: string; ok: boolean; ms: number; checks: number };
 type Client = { status: string; passed: number; total: number };
 type Data = {
+  edges: [number, number][] | null;
   at: number;
   modified: number | null;
   skills: { name: string; description: string }[];
@@ -754,6 +755,79 @@ function Activity({ compact = false }: { compact?: boolean }) {
   );
 }
 
+function Knowledge({ d }: { d: Data }) {
+  const notes = d.notes ?? [];
+  const [selected, focus] = useState(-1);
+  const current = notes[selected] ? selected : -1;
+  const peers = notes
+    .map((n, i) => ({
+      ...n,
+      i,
+      out: d.edges?.some(([a, b]) => a === current && b === i),
+      back: d.edges?.some(([a, b]) => a === i && b === current),
+    }))
+    .filter((n) => current < 0 || n.out || n.back);
+  if (!notes.length) return null;
+  return (
+    <Card wide="activity" title="Grafo de memoria">
+      <div className="row activity-controls">
+        <select
+          aria-label="Centrar grafo"
+          value={current}
+          onChange={(e) => focus(Number(e.target.value))}
+        >
+          <option value="-1">Proyecto completo</option>
+          {notes.map((n, i) => (
+            <option value={i} key={i}>
+              {n.name}
+            </option>
+          ))}
+        </select>
+        <span>
+          {notes.length} notas ·{" "}
+          {d.edges ? d.edges.length + " enlaces" : "Solo inventario"}
+        </span>
+      </div>
+      <div className="knowledge">
+        <button type="button" className="primary" onClick={() => focus(-1)}>
+          {notes[current]?.name ?? "Proyecto AMK"}
+        </button>
+        {peers.length ? (
+          <div className="branches">
+            {peers.map((n) => (
+              <button key={n.i} onClick={() => focus(n.i)}>
+                <b>{n.name}</b>
+                <small>
+                  {current < 0
+                    ? n.kind === "managed"
+                      ? "AMK"
+                      : "Markdown"
+                    : n.out && n.back
+                      ? "Enlace mutuo"
+                      : n.out
+                        ? "Destino"
+                        : "Origen"}
+                </small>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <Empty>
+            {d.edges
+              ? "Sin enlaces en el inventario."
+              : "Define STUDIO_VAULT para leer enlaces internos."}
+          </Empty>
+        )}
+      </div>
+      <Evidence>
+        Selecciona una nota para explorar enlaces entrantes y salientes. Pulsa
+        el nodo central para volver al proyecto. Se consideran hasta 500 notas
+        del inventario de AMK y 8 MB de Markdown.
+      </Evidence>
+    </Card>
+  );
+}
+
 function Screens({ d, i }: { d: Data; i: number }) {
   const measured = Object.values(d.report?.clients || {}).filter(
     (c) => c.status === "measured",
@@ -906,6 +980,7 @@ function Screens({ d, i }: { d: Data; i: number }) {
   if (i === 1)
     return (
       <div className="grid">
+        {!portable && <Knowledge d={d} />}
         {note}
         <Card title="Piloto de memoria" wide="half">
           {d.counts ? (
