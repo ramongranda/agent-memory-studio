@@ -5,7 +5,7 @@ app="target/Agent Memory Studio.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" target/package target/Studio.iconset
 for bin in agent-memory-studio amk-dashboard; do
   lipo -create "target/x86_64-apple-darwin/release/$bin" "target/aarch64-apple-darwin/release/$bin" -output "$app/Contents/MacOS/$bin"
-  lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/$bin"
+  lipo "$app/Contents/MacOS/$bin" -verify_arch x86_64 arm64
 done
 for size in 16 32 128 256 512; do
   for scale in 1 2; do

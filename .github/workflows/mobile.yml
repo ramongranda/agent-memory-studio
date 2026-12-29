@@ -32,7 +32,7 @@ jobs:
           if-no-files-found: error
   ios:
     runs-on: macos-15-intel
-    timeout-minutes: 18
+    timeout-minutes: 24
     defaults:
       run:
         working-directory: apps/ios
@@ -59,14 +59,19 @@ jobs:
           path: ${{ runner.temp }}/AMK-Simulator.zip
           if-no-files-found: error
       - name: Launch on a disposable iPhone simulator
-        timeout-minutes: 10
+        timeout-minutes: 14
         run: |
           id=$(xcrun simctl list devices available -j | jq -er '[.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.name | startswith("iPhone"))] | last.udid')
           xcrun simctl bootstatus "$id" -b
           xcrun simctl install "$id" DerivedData/Build/Products/Debug-iphonesimulator/AMK.app
           xcrun simctl launch "$id" io.github.ramongranda.amk
-          sleep 5
-          xcrun simctl io "$id" screenshot "$RUNNER_TEMP/AMK-iOS.png"
+          swiftc Tests/CheckScreen.swift -o "$RUNNER_TEMP/check-screen"
+          for attempt in {1..12}; do
+            sleep 5
+            xcrun simctl io "$id" screenshot "$RUNNER_TEMP/AMK-iOS.png"
+            if "$RUNNER_TEMP/check-screen" "$RUNNER_TEMP/AMK-iOS.png"; then break; fi
+            if [ "$attempt" -eq 12 ]; then exit 1; fi
+          done
           xcrun simctl terminate "$id" io.github.ramongranda.amk
       - uses: actions/upload-artifact@v4
         with:
