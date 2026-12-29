@@ -13,6 +13,7 @@ struct Dashboard: View {
     @State private var selection: String? = "overview"
     @Environment(\.scenePhase) private var phase
     @State private var pair: Pairing?
+    @State private var pending: Report.Review?
     @State private var connecting = false
     @State private var status = ""
     @State private var importing = false
@@ -87,6 +88,7 @@ struct Dashboard: View {
                     let fresh = try await pair.fetch(session)
                     guard !Task.isCancelled else { return }
                     report = fresh
+                    if pair.review == true { pending = fresh.review }
                     example = false
                     status = "En directo"
                 } catch {
@@ -94,6 +96,17 @@ struct Dashboard: View {
                     status = "Sin conexión · Reintentando"
                 }
                 try? await Task.sleep(for: .seconds(5))
+            }
+        }
+        .sheet(item: $pending) { request in
+            if let pair {
+                ReviewSheet(request: request, pair: pair) { result in
+                    pending = nil
+                    self.pair = nil
+                    status = result
+                    revision = UUID()
+                }
+                .interactiveDismissDisabled()
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
@@ -160,5 +173,38 @@ struct SectionView: View {
         }.navigationTitle(page.title)
         if page.rows.count > 5 { content.searchable(text: $query, prompt: "Buscar") }
         else { content }
+    }
+}
+
+struct ReviewSheet: View {
+    let request: Report.Review
+    let pair: Pairing
+    let finish: (String) -> Void
+    @State private var choice: Bool?
+    @State private var sending = false
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Text("Solicitud de Studio").font(.title2.bold())
+                Text(request.subject)
+                if let value = choice {
+                    Text(value ? "¿Confirmas la aprobación?" : "¿Confirmas el rechazo?")
+                    Button("Confirmar") {
+                        sending = true
+                        Task {
+                            do {
+                                try await pair.decide(request, approve: value)
+                                finish(value ? "Aprobada" : "Rechazada")
+                            } catch { finish("Respuesta sin confirmar · Revisa el equipo de origen") }
+                        }
+                    }.buttonStyle(.borderedProminent)
+                    Button("Volver") { choice = nil }
+                } else {
+                    Button("Aprobar") { choice = true }.buttonStyle(.borderedProminent)
+                    Button("Rechazar", role: .destructive) { choice = false }
+                }
+                Button("Desconectar") { finish("Desconectado") }
+            }.padding(24).disabled(sending)
+        }
     }
 }

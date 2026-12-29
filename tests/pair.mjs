@@ -72,3 +72,55 @@ try {
   server.kill();
   rmSync(dir, { recursive: true, force: true });
 }
+
+for (const choice of ["approve", "reject"]) {
+  const root = mkdtempSync(join(tmpdir(), "studio-review-"));
+  const file = join(root, "review.pair.json");
+  const child = spawn(
+    bin,
+    ["review", "127.0.0.1:0", file, "Synthetic review"],
+    { env },
+  );
+  const exit = once(child, "exit");
+  try {
+    await once(child.stdout, "data", { signal: AbortSignal.timeout(10000) });
+    const pair = JSON.parse(readFileSync(file, "utf8"));
+    const ca = new X509Certificate(
+      Buffer.from(pair.certificate, "base64"),
+    ).toString();
+    const send = (path, method = "POST", token = pair.token) =>
+      new Promise((resolve, reject) => {
+        const req = get(
+          {
+            method,
+            host: pair.host,
+            port: pair.port,
+            ca,
+            path,
+            headers: { Authorization: "Bearer " + token },
+          },
+          (res) => {
+            let body = "";
+            res.on("data", (chunk) => (body += chunk));
+            res.on("end", () => resolve({ code: res.statusCode, body }));
+          },
+        );
+        req.on("error", reject);
+      });
+    const data = await send("/v1/mobile", "GET");
+    const { review } = JSON.parse(data.body);
+    assert.equal(review.subject, "Synthetic review");
+    const url = "/v1/decision/" + review.id + "/" + choice;
+    assert.equal((await send(url, "POST", "bad")).code, 403);
+    assert.equal((await send("/v1/decision/unknown/approve")).code, 403);
+    assert.equal((await send(url)).code, 204);
+    assert.equal((await send(url)).code, 409);
+    assert.equal((await exit)[0] === 0, choice === "approve");
+  } finally {
+    child.kill();
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+console.log(
+  "PASS one-time decisions, invalid IDs, unauthorized requests, replay and rejection",
+);

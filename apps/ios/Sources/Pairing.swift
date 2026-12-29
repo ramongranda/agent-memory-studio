@@ -4,7 +4,21 @@ import Security
 struct Pairing: Decodable, Sendable {
     let schema, host, token: String
     let certificate: Data
+    let review: Bool?
     let port, expires: Int
+    func decide(_ pending: Report.Review, approve: Bool) async throws {
+        let choice = approve ? "approve" : "reject"
+        guard review == true, pending.id.range(of: #"^[a-zA-Z0-9_-]{22}$"#, options: .regularExpression) != nil,
+              let url = URL(string: "https://\(host):\(port)/v1/decision/\(pending.id)/\(choice)")
+        else { throw Report.Failure.invalid }
+        let session = URLSession(configuration: .ephemeral, delegate: StudioTrust(certificate), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: url, timeoutInterval: 6)
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let (_, response) = try await session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 204 else { throw Report.Failure.invalid }
+    }
 
     static func read(_ url: URL) throws -> Pairing {
         let access = url.startAccessingSecurityScopedResource()

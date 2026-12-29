@@ -2,8 +2,8 @@ mod pair;
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|s| s == "pair") {
-        return pair::serve(&args[1..])
+    if args.first().is_some_and(|s| s == "pair" || s == "review") {
+        return pair::serve(&args[1..], args[0] == "review")
             .await
             .map_err(|e| std::io::Error::other(e.to_string()));
     }

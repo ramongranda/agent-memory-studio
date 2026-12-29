@@ -134,6 +134,41 @@ fun Reader(state: Session = viewModel()) {
     }
     LaunchedEffect(Unit) { if (state.report == null) load(null) }
     val report = state.report
+    val pending = report?.review
+    if (pending != null && session?.reviewEnabled == true && state.connection == "En directo") {
+        var choice by remember(pending) { mutableStateOf<Boolean?>(null) }
+        var sending by remember(pending) { mutableStateOf(false) }
+        var answered by remember(pending) { mutableStateOf(false) }
+        if (!answered) AlertDialog(
+            onDismissRequest = { if (!sending) state.pairing = null },
+            title = { Text(if (choice == null) "Solicitud de Studio" else if (choice == true) "¿Confirmas la aprobación?" else "¿Confirmas el rechazo?") },
+            text = { Text(pending.subject) },
+            confirmButton = {
+                TextButton(enabled = !sending, onClick = {
+                    val value = choice
+                    if (value == null) choice = true else {
+                        sending = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { session.decide(pending, value) }
+                                answered = true
+                                if (state.pairing === session) {
+                                    state.pairing = null
+                                    state.connection = if (value) "Aprobada" else "Rechazada"
+                                }
+                            } catch (e: Exception) {
+                                messages.showSnackbar("Respuesta sin confirmar. Comprueba el equipo de origen.")
+                            } finally { sending = false }
+                        }
+                    }
+                }) { Text(if (choice == null) "Aprobar" else "Confirmar") }
+            },
+            dismissButton = {
+                TextButton(enabled = !sending, onClick = { choice = if (choice == null) false else null }) {
+                    Text(if (choice == null) "Rechazar" else "Volver")
+                }
+            })
+    }
     val page = report?.sections?.get(state.section)
     BackHandler(enabled = state.section != 0 && !drawer.isOpen) { state.navigate(0) }
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {

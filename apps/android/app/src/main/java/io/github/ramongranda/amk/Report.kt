@@ -5,7 +5,8 @@ import org.json.JSONObject
 
 data class Entry(val label: String, val detail: String, val percent: Int?)
 data class Section(val title: String, val source: String, val rows: List<Entry>)
-data class Report(val at: Long, val sections: List<Section>)
+data class Review(val id: String, val subject: String)
+data class Report(val at: Long, val sections: List<Section>, val review: Review? = null)
 
 private val ids = listOf("overview", "memory", "skills", "learning", "agents", "sky", "eval", "governance")
 
@@ -30,6 +31,11 @@ fun readReport(input: InputStream): Report {
     require(seconds in 1..253402300799L)
     val pages = root.getJSONArray("sections")
     require(pages.length() == ids.size)
+    val review = root.optJSONObject("review")?.let {
+        val id = it.text("id")
+        require(Regex("[A-Za-z0-9_-]{22}").matches(id))
+        Review(id, it.text("subject"))
+    }
     return Report(seconds, ids.mapIndexed { i, id ->
         val s = pages.getJSONObject(i)
         require(s.text("id") == id)
@@ -40,5 +46,5 @@ fun readReport(input: InputStream): Report {
             val p = if (r.isNull("percent")) null else (r.get("percent") as Int).also { require(it in 0..100) }
             Entry(r.text("label"), r.text("detail"), p)
         })
-    })
+    }, review)
 }

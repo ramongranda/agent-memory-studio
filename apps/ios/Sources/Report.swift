@@ -11,6 +11,8 @@ struct Report: Decodable, Sendable {
         let rows: [Entry]
     }
 
+    struct Review: Decodable, Identifiable, Sendable { let id, subject: String }
+    let review: Review?
     let schema: String
     let at: Int
     let sections: [Page]
