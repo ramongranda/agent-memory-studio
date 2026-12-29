@@ -11,4 +11,5 @@ Work from the Studio repository root. Read README.md and contracts/sources-v1.md
 2. Start `target/debug/amk-dashboard --offline` to inspect local reports without calling the AMK CLI. Use the printed loopback address. Check the actual AMK_REPO and SKYVEKTOR_REPO paths before interpreting an empty view.
 3. For scoped memory, use the installed AMK tools in the relevant repository. For a new scripted run, use SkyVektor's own comparison workflow. Keep those implementations in their source repositories.
 4. For a mobile change, follow MOBILE.md. Compare section order with contracts/mobile-v1/example.json. Test malformed data, import and search in both readers. Keep local reports out of Git.
-5. Run the validation commands in README.md. Distinguish simulator checks from physical device checks and report any unavailable platforms.
+5. For Windows or Linux, follow DESKTOP.md and test the window with `--offline --smoke-test`. Reuse the server library. Keep desktop dependencies in the apps/desktop workspace.
+6. Run the validation commands in README.md. Distinguish simulator checks from physical device checks and report any unavailable platforms.

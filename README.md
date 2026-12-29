@@ -10,14 +10,18 @@ Agent is a family of tools for coding agents. Choose the components that fit you
 | --- | --- |
 | [Agent Memory Kit](https://github.com/ramongranda/agent-memory-kit) | Share scoped Markdown memory across coding agents and manage local credentials. |
 | [SkyVektor](https://github.com/ramongranda/skyvektor) | Test desktop workflows in a simulator and compare scripted runs. |
-| [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) **(this repository)** | Explore AMK and SkyVektor results on the web and read exported snapshots on Android and iOS. |
+| [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) **(this repository)** | Explore AMK and SkyVektor results on Windows, Linux and the web. Read exported snapshots on Android and iOS. |
 | [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit) | Connect agents to Jenkins, Jira, Confluence, GitHub Actions and SonarQube through MCP. |
 
-Studio reads local reports from AMK and SkyVektor. The optional AMK CLI supplies scoped data to the web panel. The native readers open exported files offline. DevOps Kit runs separately.
+Studio reads local reports from AMK and SkyVektor. The optional AMK CLI supplies scoped data to the web panel. The mobile readers open exported files offline. DevOps Kit runs separately.
 
 ![Portable overview with synthetic client scores and the paired latency chart](design/preview.png)
 
-[Source contracts](contracts/sources-v1.md) · [Agent skill](skills/studio-guide/SKILL.md) · [Native builds](MOBILE.md)
+[Source contracts](contracts/sources-v1.md) · [Agent skill](skills/studio-guide/SKILL.md) · [Desktop builds](DESKTOP.md) · [Mobile builds](MOBILE.md)
+
+## Desktop apps
+
+[Download Windows and Linux builds](https://github.com/ramongranda/agent-memory-studio/actions/workflows/desktop.yml) or [build locally](DESKTOP.md). The desktop window uses [Tao](https://github.com/tauri-apps/tao) and [Wry](https://github.com/tauri-apps/wry) to display the same local dashboard.
 
 ## Build and run
 
@@ -31,7 +35,7 @@ cargo run --locked --release
 
 Open the printed loopback address. Stop the process with Ctrl+C. To use a persistent command, run `install -Dm755 target/release/amk-dashboard "$HOME/.local/bin/amk-dashboard"`. Studio reads [Agent Memory Kit](https://github.com/ramongranda/agent-memory-kit) and [SkyVektor](https://github.com/ramongranda/skyvektor) from `~/workspaces/agent-memory-kit` and `~/workspaces/skyvektor`. Set `AMK_REPO` and `SKYVEKTOR_REPO` to override these paths at runtime. Both inputs are optional. Use `amk-dashboard --offline` to skip all external CLI calls. The embedded web client and server require no Python or Node at runtime. The optional AMK command may use its own Python dependencies.
 
-## Native apps
+## Mobile apps
 
 Choose **Para móvil** to download a snapshot for Android or iOS. See the [mobile guide](MOBILE.md) for import, privacy, compatibility and build instructions.
 
