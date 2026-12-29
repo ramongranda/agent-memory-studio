@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             });
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let webview = builder.build(&window)?;
     #[cfg(target_os = "linux")]
     let webview = {

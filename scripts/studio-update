@@ -4,7 +4,8 @@ set -eu
 umask 077
 repo=ramongranda/agent-memory-studio
 case "$(uname -s):$(uname -m)" in
-  Linux:x86_64) platform=Linux; name=agent-memory-studio-linux-amd64.deb ;;
+  Linux:x86_64) platform=Linux-x64; name=agent-memory-studio-linux-amd64.deb ;;
+  Darwin:arm64|Darwin:x86_64) platform=macOS-universal; name=agent-memory-studio-macos-universal.zip ;;
   *) echo 'Unsupported desktop platform' >&2; exit 1 ;;
 esac
 gh=${STUDIO_GH:-gh}
@@ -12,6 +13,20 @@ gh=${STUDIO_GH:-gh}
 base="$HOME/.local/share/agent-memory-studio"
 mkdir -p "$base" "$HOME/.local/bin"
 if [ "${1:-}" = --enable ]; then
+  if [ "$platform" = macOS-universal ]; then
+    mkdir -p "$HOME/Library/LaunchAgents"
+    install -m755 "$0" "$base/update"
+    plist="$HOME/Library/LaunchAgents/io.github.ramongranda.studio-update.plist"
+    plutil -create xml1 "$plist"
+    plutil -insert Label -string io.github.ramongranda.studio-update "$plist"
+    plutil -insert ProgramArguments -array "$plist"
+    plutil -insert ProgramArguments.0 -string "$base/update" "$plist"
+    plutil -insert EnvironmentVariables -dictionary "$plist"
+    plutil -insert EnvironmentVariables.STUDIO_GH -string "$(command -v "$gh")" "$plist"
+    plutil -insert StartInterval -integer 86400 "$plist"
+    launchctl bootstrap "gui/$(id -u)" "$plist"
+    exit
+  fi
   mkdir -p "$HOME/.config/systemd/user"
   install -m755 "$0" "$base/update"
   cat >"$HOME/.config/systemd/user/studio-update.service" <<UNIT
@@ -39,10 +54,25 @@ test "${#sha}" = 40
 if [ -f "$base/run" ] && [ "$(cat "$base/run")" -ge "$run" ]; then exit 0; fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-"$gh" run download "$run" -R "$repo" -n "Studio-$platform-x64" -D "$tmp"
+"$gh" run download "$run" -R "$repo" -n "Studio-$platform" -D "$tmp"
 file="$tmp/$name"
 "$gh" attestation verify "$file" -R "$repo" --signer-workflow "$repo/.github/workflows/desktop.yml" --source-ref refs/heads/main --source-digest "$sha" --deny-self-hosted-runners
 if [ "${1:-}" = --verify-only ]; then exit; fi
+if [ "$platform" = macOS-universal ]; then
+  ditto -x -k "$file" "$tmp/mac"
+  app="Agent Memory Studio.app"
+  codesign --verify --deep --strict "$tmp/mac/$app"
+  mkdir -p "$HOME/Applications"
+  if [ -e "$HOME/Applications/$app" ]; then
+    mv "$HOME/Applications/$app" "$tmp/previous.app"
+  fi
+  if ! mv "$tmp/mac/$app" "$HOME/Applications/$app"; then
+    if [ -d "$tmp/previous.app" ]; then mv "$tmp/previous.app" "$HOME/Applications/$app"; fi
+    exit 1
+  fi
+  printf '%s\n' "$run" > "$base/run"
+  exit
+fi
 dpkg-deb -x "$file" "$tmp/root"
 src="$tmp/root/usr"
 for bin in agent-memory-studio amk-dashboard; do
