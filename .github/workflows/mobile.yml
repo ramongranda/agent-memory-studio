@@ -1,9 +1,9 @@
 name: Native mobile apps
 on:
   push:
-    paths: ['apps/android/**', 'apps/ios/**', 'contracts/**', 'crates/server/src/mobile.rs', '.github/workflows/mobile.yml']
+    paths: ['apps/android/**', 'apps/ios/**', 'contracts/mobile-v1/**', 'crates/server/src/mobile.rs', '.github/workflows/mobile.yml']
   pull_request:
-    paths: ['apps/android/**', 'apps/ios/**', 'contracts/**', 'crates/server/src/mobile.rs', '.github/workflows/mobile.yml']
+    paths: ['apps/android/**', 'apps/ios/**', 'contracts/mobile-v1/**', 'crates/server/src/mobile.rs', '.github/workflows/mobile.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,8 +47,10 @@ jobs:
           "$RUNNER_TEMP/check-report"
       - name: Generate project and build for iOS Simulator
         run: |
-          command -v xcodegen || brew install xcodegen
-          xcodegen generate
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
           xcodebuild -project AMK.xcodeproj -scheme AMK -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
           ditto -c -k --keepParent DerivedData/Build/Products/Debug-iphonesimulator/AMK.app "$RUNNER_TEMP/AMK-Simulator.zip"
       - name: Launch on a disposable iPhone simulator

@@ -35,6 +35,8 @@ Open the printed loopback address. Stop the process with Ctrl+C. To use a persis
 
 Choose **Para móvil** to download a snapshot for Android or iOS. See the [mobile guide](MOBILE.md) for import, privacy, compatibility and build instructions.
 
+The native clients use [Jetpack Compose](https://github.com/androidx/androidx) on Android and SwiftUI on iOS. The iOS project is generated with [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
 ## Evidence and privacy
 
 - The skills catalog reads the two local skills directories. The latency comparison reads the historical AMK experiment in `eval/reports/paired-latency.json`. Each point is the median of 15 consecutive responses, with a separate table.

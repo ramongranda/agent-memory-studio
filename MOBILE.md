@@ -29,7 +29,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-On macOS with Xcode, an iOS simulator runtime and XcodeGen installed, run the following.
+On macOS with Xcode, an iOS simulator runtime and [XcodeGen 2.49.1](https://github.com/yonaskolb/XcodeGen) installed, run the following.
 
 ```sh
 cd apps/ios

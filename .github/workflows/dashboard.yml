@@ -1,9 +1,9 @@
 name: Dashboard
 on:
   push:
-    paths: ['apps/web/**', 'crates/**', 'contracts/**', 'tests/**', 'Cargo.*', '.github/workflows/dashboard.yml']
+    paths: ['apps/web/**', 'crates/**', 'contracts/mobile-v1/**', 'tests/**', 'Cargo.*', '.github/workflows/dashboard.yml']
   pull_request:
-    paths: ['apps/web/**', 'crates/**', 'contracts/**', 'tests/**', 'Cargo.*', '.github/workflows/dashboard.yml']
+    paths: ['apps/web/**', 'crates/**', 'contracts/mobile-v1/**', 'tests/**', 'Cargo.*', '.github/workflows/dashboard.yml']
   workflow_dispatch:
 permissions:
   contents: read
