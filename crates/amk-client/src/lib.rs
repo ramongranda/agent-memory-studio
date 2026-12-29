@@ -7,6 +7,8 @@ pub async fn query(root: &Path, args: &[&str]) -> Value {
         return Value::Null;
     }
     let mut c = Command::new("amk");
+    #[cfg(windows)]
+    c.creation_flags(0x08000000); // CREATE_NO_WINDOW for desktop launches
     c.arg("--repo")
         .arg(root)
         .args(args)

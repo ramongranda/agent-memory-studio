@@ -1,0 +1,13 @@
+[workspace]
+
+[package]
+name = "agent-memory-studio"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+amk-dashboard = { path = "../../crates/server" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+tao = "0.38"
+wry = "0.58"

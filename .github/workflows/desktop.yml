@@ -1,0 +1,52 @@
+name: Desktop
+on:
+  push:
+    paths: ['apps/desktop/**', 'apps/web/**', 'crates/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['apps/desktop/**', 'apps/web/**', 'crates/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev xvfb
+      - run: npm --prefix apps/web ci
+      - run: npm --prefix apps/web run build
+      - run: cargo fmt --manifest-path apps/desktop/Cargo.toml --check
+      - run: cargo build --manifest-path apps/desktop/Cargo.toml --release --locked
+      - name: Launch Linux window and package
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a apps/desktop/target/release/agent-memory-studio --offline --smoke-test
+          sh apps/desktop/package-linux.sh
+      - name: Launch Windows window and package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $proc = Start-Process apps/desktop/target/release/agent-memory-studio.exe -ArgumentList '--offline','--smoke-test' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Window test failed with exit code $($proc.ExitCode)" }
+          New-Item -ItemType Directory -Path apps/desktop/target/package -Force
+          Compress-Archive -Path apps/desktop/target/release/agent-memory-studio.exe,LICENSE -DestinationPath apps/desktop/target/package/agent-memory-studio-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Studio-${{ runner.os }}-x64
+          path: apps/desktop/target/package/*
+          if-no-files-found: error
