@@ -887,3 +887,22 @@ dialog > .row:first-child {
     fill: CanvasText;
   }
 }
+.exports {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  flex-wrap: wrap;
+}
+@media (max-width: 38rem) {
+  .exports {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s2);
+  }
+  .exports a {
+    justify-content: center;
+    text-align: center;
+    padding: var(--s2);
+  }
+}

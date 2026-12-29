@@ -1,0 +1,242 @@
+{
+  "at": 1798568889,
+  "schema": "amk.mobile.v1",
+  "sections": [
+    {
+      "id": "overview",
+      "rows": [
+        {
+          "detail": "18 en el catálogo",
+          "label": "Skills",
+          "percent": null
+        },
+        {
+          "detail": "48 de 48 superadas",
+          "label": "Pruebas",
+          "percent": 100
+        },
+        {
+          "detail": "360 simulaciones",
+          "label": "SkyVektor",
+          "percent": null
+        }
+      ],
+      "source": "Instantánea local de AMK y SkyVektor",
+      "title": "Resumen"
+    },
+    {
+      "id": "memory",
+      "rows": [
+        {
+          "detail": "Mediana 98.9 ms · Percentil 95 de 134.1 ms",
+          "label": "100 notas",
+          "percent": null
+        },
+        {
+          "detail": "Mediana 88.1 ms · Percentil 95 de 512.0 ms",
+          "label": "1000 notas",
+          "percent": null
+        },
+        {
+          "detail": "Mediana 117.0 ms · Percentil 95 de 4346.5 ms",
+          "label": "10000 notas",
+          "percent": null
+        }
+      ],
+      "source": "Pruebas históricas de recuperación con notas sintéticas",
+      "title": "Memoria"
+    },
+    {
+      "id": "skills",
+      "rows": [
+        {
+          "detail": "Compare conflicting AMK decisions before making any change. Use even for read-only comparison of incompatible revisions, user corrections, stale anchors or checksum conflicts. Use amk-history for time-based reconstruction.",
+          "label": "amk-correction",
+          "percent": null
+        },
+        {
+          "detail": "Choose a scoped Agent Memory Kit workflow. Use for capability discovery or deciding how to handle project knowledge.",
+          "label": "amk-guide",
+          "percent": null
+        },
+        {
+          "detail": "Transfer interrupted work between agents through AMK. Use when another client should resume without repeating an effect.",
+          "label": "amk-handoff",
+          "percent": null
+        },
+        {
+          "detail": "Reconstruct AMK evidence at specific times. Use for schedules, incident timelines and retroactive comparisons across dates. For conflicting decisions without a time question use amk-correction.",
+          "label": "amk-history",
+          "percent": null
+        },
+        {
+          "detail": "Record verified AMK observations and decisions. Use after a durable finding when scoped memory writes are authorized.",
+          "label": "amk-learn",
+          "percent": null
+        },
+        {
+          "detail": "Audit AMK scope health and stale references. Use for memory hygiene, regression checks or explicit withdrawal requests.",
+          "label": "amk-maintenance",
+          "percent": null
+        },
+        {
+          "detail": "Connect a Git checkout to an approved AMK project. Use when onboarding a repository or configuring a new client.",
+          "label": "amk-onboarding",
+          "percent": null
+        },
+        {
+          "detail": "Retrieve current AMK evidence before a task. Use for prior decisions, conventions or relevant corrections in one checkout.",
+          "label": "amk-recall",
+          "percent": null
+        },
+        {
+          "detail": "Validate and propose reusable AMK recipes. Use when evidence supports a repeated procedure or a recipe may be stale.",
+          "label": "amk-recipes",
+          "percent": null
+        },
+        {
+          "detail": "Preview SkyVektor actions or explain supervised fixture invocation. Use for one checkout addition and permission handling.",
+          "label": "skyvektor-automate",
+          "percent": null
+        },
+        {
+          "detail": "Compare SkyVektor mock alternatives and pilot results. Use to evaluate duplicate effects, reproducibility or memory experiments.",
+          "label": "skyvektor-compare",
+          "percent": null
+        },
+        {
+          "detail": "Diagnose SkyVektor installation and backend failures. Use for missing MCP tools, GTK accessibility or Windows UI Automation errors.",
+          "label": "skyvektor-diagnose",
+          "percent": null
+        },
+        {
+          "detail": "Choose a SkyVektor desktop testing workflow. Use for capability discovery, checkout demos and agent setup.",
+          "label": "skyvektor-guide",
+          "percent": null
+        },
+        {
+          "detail": "Inspect SkyVektor checkout controls safely. Use for read-only accessibility checks and fresh mock references.",
+          "label": "skyvektor-inspect",
+          "percent": null
+        },
+        {
+          "detail": "Handle lost SkyVektor replies and interrupted writes. Use for outcome_unknown, stop requests and handoffs.",
+          "label": "skyvektor-recover",
+          "percent": null
+        },
+        {
+          "detail": "Draft a SkyVektor mock test from an explicit semantic demo. Use when asked to teach a repeatable checkout example.",
+          "label": "skyvektor-teach",
+          "percent": null
+        },
+        {
+          "detail": "Run typed SkyVektor mock suites and JUnit reports. Use for offline regression tests, CI failures and comparing mock workflow variants before editing a skill. Compare inspection sequences and verify refusal behavior across mock suites.",
+          "label": "skyvektor-test",
+          "percent": null
+        },
+        {
+          "detail": "Verify SkyVektor effects and AMK recipe evidence. Use before recommending checkout.once.v1 or reviewing a regression.",
+          "label": "skyvektor-verify",
+          "percent": null
+        }
+      ],
+      "source": "Descripciones del catálogo en su idioma original",
+      "title": "Skills"
+    },
+    {
+      "id": "learning",
+      "rows": [
+        {
+          "detail": "Tres fuentes independientes con pasos compatibles permiten proponer una skill.",
+          "label": "Detección",
+          "percent": null
+        },
+        {
+          "detail": "Consulta los patrones en el equipo de origen. El móvil no recibe notas ni propuestas privadas.",
+          "label": "Revisión privada",
+          "percent": null
+        }
+      ],
+      "source": "Política de revisión de AMK",
+      "title": "Aprendizaje"
+    },
+    {
+      "id": "agents",
+      "rows": [
+        {
+          "detail": "24 de 24 pruebas superadas",
+          "label": "Codex",
+          "percent": 100
+        },
+        {
+          "detail": "24 de 24 pruebas superadas",
+          "label": "Copilot",
+          "percent": 100
+        },
+        {
+          "detail": "Sin medición",
+          "label": "OpenCode",
+          "percent": null
+        }
+      ],
+      "source": "Último informe local de pruebas sintéticas",
+      "title": "Agentes"
+    },
+    {
+      "id": "sky",
+      "rows": [
+        {
+          "detail": "90 de 120 aciertos · Mediana 6.2 ms",
+          "label": "A · Sin evidencia",
+          "percent": 75
+        },
+        {
+          "detail": "120 de 120 aciertos · Mediana 4.2 ms",
+          "label": "B · Con evidencia",
+          "percent": 100
+        },
+        {
+          "detail": "120 de 120 aciertos · Mediana 16.7 ms",
+          "label": "C · Con verificación",
+          "percent": 100
+        }
+      ],
+      "source": "Matriz simulada. No se realizan acciones de escritorio.",
+      "title": "SkyVektor"
+    },
+    {
+      "id": "eval",
+      "rows": [
+        {
+          "detail": "300 consultas · Mediana 112.5 ms",
+          "label": "Referencia",
+          "percent": null
+        },
+        {
+          "detail": "300 consultas · Mediana 110.9 ms",
+          "label": "Candidata",
+          "percent": null
+        }
+      ],
+      "source": "Comparación histórica de tiempos de respuesta",
+      "title": "Evaluaciones"
+    },
+    {
+      "id": "governance",
+      "rows": [
+        {
+          "detail": "0 hallazgos",
+          "label": "Revisión",
+          "percent": null
+        },
+        {
+          "detail": "Los cambios y las aprobaciones se gestionan en el equipo de origen.",
+          "label": "Solo lectura",
+          "percent": null
+        }
+      ],
+      "source": "Auditoría de skills",
+      "title": "Gobernanza"
+    }
+  ]
+}

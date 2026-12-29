@@ -1,0 +1,70 @@
+name: Native mobile apps
+on:
+  push:
+    paths: ['dashboard/mobile/**', 'dashboard/src/mobile.rs', '.github/workflows/mobile.yml']
+  pull_request:
+    paths: ['dashboard/mobile/**', 'dashboard/src/mobile.rs', '.github/workflows/mobile.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Validate mobile data and build the Android app
+        working-directory: dashboard/mobile/android
+        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AMK-Android-debug
+          path: dashboard/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: dashboard/mobile/ios
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate snapshot reader
+        run: |
+          xcodebuild -version
+          swiftc Sources/Report.swift Tests/main.swift -o "$RUNNER_TEMP/check-report"
+          "$RUNNER_TEMP/check-report"
+      - name: Generate project and build for iOS Simulator
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild -project AMK.xcodeproj -scheme AMK -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent DerivedData/Build/Products/Debug-iphonesimulator/AMK.app "$RUNNER_TEMP/AMK-Simulator.zip"
+      - name: Launch on a disposable iPhone simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$id" || xcrun simctl bootstatus "$id" -b
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" DerivedData/Build/Products/Debug-iphonesimulator/AMK.app
+          xcrun simctl launch "$id" io.github.ramongranda.amk
+          sleep 5
+          xcrun simctl io "$id" screenshot "$RUNNER_TEMP/AMK-iOS.png"
+          xcrun simctl terminate "$id" io.github.ramongranda.amk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AMK-iOS-Simulator
+          path: |
+            ${{ runner.temp }}/AMK-Simulator.zip
+            ${{ runner.temp }}/AMK-iOS.png

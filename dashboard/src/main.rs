@@ -1,3 +1,4 @@
+mod mobile;
 use axum::{
     extract::{Request, State},
     http::{header, StatusCode},
@@ -61,6 +62,14 @@ async fn page(State(limit): State<Arc<Semaphore>>, req: Request) -> Result<Respo
         .try_acquire()
         .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
     match req.uri().path() {
+        "/movil.json" => Ok((
+            [(
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=AMK-movil.json",
+            )],
+            axum::Json(mobile::export(&overview(true).await)),
+        )
+            .into_response()),
         "/informe.html" => {
             let mut snapshot = overview(true).await;
             snapshot["report"] = portable_report(&snapshot["report"]);
@@ -94,6 +103,7 @@ async fn main() {
         .route("/", get(|| async { Html(INDEX) }))
         .route("/api/patterns", get(page))
         .route("/api/overview", get(page))
+        .route("/movil.json", get(page))
         .route("/informe.html", get(page))
         .with_state(Arc::new(Semaphore::new(2)))
         .layer(middleware::from_fn_with_state(host.clone(), guard));

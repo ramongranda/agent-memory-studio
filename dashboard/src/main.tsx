@@ -997,10 +997,24 @@ function App() {
                 </p>
               </div>
               {!portable && (
-                <a className="primary" href="/informe.html" download="AMK.html">
-                  <Download size={18} />
-                  Informe portátil
-                </a>
+                <div className="exports">
+                  <a
+                    className="jump"
+                    href="/movil.json"
+                    download="AMK-movil.json"
+                  >
+                    <Download size={18} />
+                    Para móvil
+                  </a>
+                  <a
+                    className="primary"
+                    href="/informe.html"
+                    download="AMK.html"
+                  >
+                    <Download size={18} />
+                    Informe portátil
+                  </a>
+                </div>
               )}
             </div>
             <div role="status">
