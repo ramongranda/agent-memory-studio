@@ -649,8 +649,10 @@ const activityStates = {
   done: "Terminada",
   failed: "Fallida",
   interrupted: "Interrumpida",
+  silent: "Sin señal",
 };
 const kinds = {
+  turn: "Turno automático",
   build: "Compilación",
   test: "Pruebas",
   review: "Revisión",
@@ -810,7 +812,7 @@ function Activity({ compact = false }: { compact?: boolean }) {
                 <Empty>
                   {filter
                     ? "Sin tareas con ese estado."
-                    : "Sin tareas registradas. Usa amk-dashboard track para registrar una ejecución."}
+                    : "Sin actividad registrada. Conecta un cliente o usa amk-dashboard track."}
                 </Empty>
               ) : (
                 tasks.map((t, index) => (
@@ -834,8 +836,9 @@ function Activity({ compact = false }: { compact?: boolean }) {
                 ))
               )}
               <Evidence>
-                Hasta 32 tareas registradas con amk-dashboard track. Una tarea
-                se marca como interrumpida tras 15 segundos sin señal. Las
+                Hasta 32 tareas. Los turnos automáticos muestran «Sin señal»
+                tras dos minutos sin eventos. Las tareas de amk-dashboard track
+                se marcan como interrumpidas tras 15 segundos sin señal. Las
                 simulaciones y auditorías se leen de archivos locales.
               </Evidence>
             </>

@@ -43,6 +43,17 @@ for (const [dir, skill] of [
 mkdirSync(resolve(tmp, "tasks"));
 const now = Math.floor(Date.now() / 1000);
 writeFileSync(
+  resolve(tmp, "tasks/turn.json"),
+  JSON.stringify({
+    agent: "claude",
+    kind: "turn",
+    status: "running",
+    started: now - 180,
+    updated: now - 121,
+    turn: "private",
+  }),
+);
+writeFileSync(
   resolve(tmp, "tasks/test.json"),
   JSON.stringify({
     agent: "codex",
@@ -81,6 +92,7 @@ try {
   assert.equal(live.schema, "agent.live.v1");
   assert.equal(live.sources.devops.checks.ok, 1);
   assert.equal(live.tasks[0].status, "done");
+  assert.equal(live.tasks[1].status, "silent");
   assert(!JSON.stringify(live).includes("private"));
   assert.equal((await fetch(url + "api/overview")).status, 403);
   assert.equal(
@@ -184,6 +196,9 @@ try {
   await p.locator(".large summary").first().click();
   await p.locator('nav a[href="#agentes"]').click();
   await p.getByText("codex · Compilación").waitFor();
+  await p.getByLabel("Filtrar tareas por estado").selectOption("silent");
+  await p.getByText("claude · Turno automático").waitFor();
+  assert.equal(await p.getByText("codex · Compilación").count(), 0);
   await p.getByLabel("Filtrar tareas por estado").selectOption("failed");
   await p.getByText("Sin tareas con ese estado.").waitFor();
   await p.getByLabel("Filtrar tareas por estado").selectOption("");

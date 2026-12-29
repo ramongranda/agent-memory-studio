@@ -7,10 +7,10 @@ use std::{
     time::Duration,
 };
 
-fn now() -> i64 {
+pub(super) fn now() -> i64 {
     time::OffsetDateTime::now_utc().unix_timestamp()
 }
-fn state() -> PathBuf {
+pub(super) fn state() -> PathBuf {
     std::env::var_os("STUDIO_STATE")
         .filter(|p| !p.is_empty())
         .map(PathBuf::from)
@@ -45,7 +45,8 @@ fn task(v: &Value, at: i64) -> Option<Value> {
     let kind = v["kind"].as_str()?;
     let start = v["started"].as_i64()?;
     let updated = v["updated"].as_i64()?;
-    if !allowed(agent, kind)
+    if !(allowed(agent, kind)
+        || (kind == "turn" && matches!(agent, "codex" | "copilot" | "opencode" | "claude")))
         || start <= 0
         || start > updated
         || !(at - 86400..=at).contains(&updated)
@@ -53,8 +54,9 @@ fn task(v: &Value, at: i64) -> Option<Value> {
         return None;
     }
     let status = match v["status"].as_str()? {
-        "running" if at - updated > 15 => "interrupted",
-        s @ ("running" | "failed" | "done") => s,
+        "running" if kind == "turn" && at - updated > 120 => "silent",
+        "running" if kind != "turn" && at - updated > 15 => "interrupted",
+        s @ ("running" | "failed" | "done" | "interrupted") => s,
         _ => return None,
     };
     Some(json!({"agent":agent,"kind":kind,"started":start,"updated":updated,"status":status}))
@@ -114,16 +116,8 @@ pub fn snapshot(data: &Value) -> Value {
     }})
 }
 
-pub fn track(args: &[String]) -> io::Result<i32> {
-    if args.len() < 4 || args[2] != "--" || !allowed(&args[0], &args[1]) {
-        return Err(io::Error::other(
-            "Usage: amk-dashboard track AGENT KIND -- COMMAND [ARGS]",
-        ));
-    }
-    let dir = state().join("tasks");
-    fs::create_dir_all(&dir)?;
-    let started = now();
-    for entry in fs::read_dir(&dir)?.flatten() {
+pub(super) fn prune(dir: &Path, started: i64) -> io::Result<()> {
+    for entry in fs::read_dir(dir)?.flatten() {
         let path = entry.path();
         if path.extension().is_some_and(|ext| ext == "json")
             && path
@@ -135,6 +129,19 @@ pub fn track(args: &[String]) -> io::Result<i32> {
             let _ = fs::remove_file(path);
         }
     }
+    Ok(())
+}
+
+pub fn track(args: &[String]) -> io::Result<i32> {
+    if args.len() < 4 || args[2] != "--" || !allowed(&args[0], &args[1]) {
+        return Err(io::Error::other(
+            "Usage: amk-dashboard track AGENT KIND -- COMMAND [ARGS]",
+        ));
+    }
+    let dir = state().join("tasks");
+    fs::create_dir_all(&dir)?;
+    let started = now();
+    prune(&dir, started)?;
     let file = dir.join(format!("studio-{started}-{}.json", std::process::id()));
     let record = |status: &str| -> io::Result<()> {
         let tmp = file.with_extension("tmp");

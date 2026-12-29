@@ -17,3 +17,5 @@ rcgen = { version = "0.14", default-features = false, features = ["ring","crypto
 base64 = "0.22"
 getrandom = "0.3"
 subtle = "2"
+serde = { version = "1", features = ["derive"] }
+ring = "0.17"

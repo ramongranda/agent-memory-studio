@@ -1,3 +1,4 @@
+pub mod events;
 mod graph;
 pub mod live;
 mod mobile;
@@ -18,9 +19,21 @@ pub async fn paired_report() -> Value {
             Some("running") => "En ejecución",
             Some("done") => "Terminada",
             Some("failed") => "Fallida",
+            Some("silent") => "Sin señal",
             _ => "Interrumpida",
         };
-        rows.push(json!({"label":format!("{} · {}",task["agent"].as_str().unwrap_or_default(),task["kind"].as_str().unwrap_or_default()),"detail":format!("{status} · {} s",task["updated"].as_i64().unwrap_or_default()-task["started"].as_i64().unwrap_or_default()),"percent":null}));
+        let kind = match task["kind"].as_str() {
+            Some("turn") => "Turno automático",
+            other => other.unwrap_or_default(),
+        };
+        let agent = task["agent"].as_str().unwrap_or_default();
+        let elapsed = task["updated"].as_i64().unwrap_or_default()
+            - task["started"].as_i64().unwrap_or_default();
+        rows.push(json!({
+            "label":format!("{agent} · {kind}"),
+            "detail":format!("{status} · {elapsed} s"),
+            "percent":null
+        }));
     }
     rows.push(json!({"label":"Pruebas históricas","detail":"Última evaluación sintética por cliente","percent":null}));
     rows.extend(

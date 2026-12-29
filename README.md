@@ -4,6 +4,8 @@ A local [React](https://github.com/facebook/react) and [TypeScript](https://gith
 
 [Live activity, pairing and single-use reviews](LIVE.md) · [Verified installation and updates](DESKTOP.md#verified-installation-and-optional-updates)
 
+Connect [Codex, GitHub Copilot CLI, Claude Code or OpenCode](LIVE.md#automatic-turns) to see local turns in **Agentes** without wrapping each command.
+
 ## Agent ecosystem
 
 Agent is a family of tools for coding agents. Choose the components that fit your workflow.

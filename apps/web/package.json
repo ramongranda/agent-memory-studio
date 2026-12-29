@@ -2,7 +2,7 @@
   "name": "dashboard",
   "version": "1.0.0",
   "scripts": {
-    "test": "node ../../tests/pair.mjs && node ../../tests/browser.mjs",
+    "test": "node ../../tests/hooks.mjs && node ../../tests/pair.mjs && node ../../tests/browser.mjs",
     "build": "tsc --noEmit && vite build"
   },
   "type": "module",

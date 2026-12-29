@@ -1,7 +1,18 @@
+mod hooks;
 mod pair;
-#[tokio::main]
-async fn main() -> std::io::Result<()> {
+fn main() -> std::io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "hooks") {
+        return hooks::manage(&args[1..]);
+    }
+    if args.first().is_some_and(|s| s == "event") {
+        let _ = amk_dashboard::events::receive(&args[1..], std::io::stdin().lock());
+        println!("{{}}");
+        return Ok(());
+    }
+    tokio::runtime::Runtime::new()?.block_on(run(args))
+}
+async fn run(args: Vec<String>) -> std::io::Result<()> {
     if args.first().is_some_and(|s| s == "pair" || s == "review") {
         return pair::serve(&args[1..], args[0] == "review")
             .await

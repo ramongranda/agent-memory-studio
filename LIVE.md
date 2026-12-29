@@ -1,5 +1,35 @@
 # Studio activity, pairing and reviews
 
+## Automatic turns
+
+Use the installed CLI at a stable path. Run only the commands for the clients you want to monitor. A user-level adapter covers all projects opened with that client.
+
+```sh
+amk-dashboard hooks install codex
+amk-dashboard hooks install copilot
+amk-dashboard hooks install claude
+amk-dashboard hooks install opencode
+```
+
+Restart each client. In Codex, review the new commands in [`/hooks`](https://learn.chatgpt.com/docs/hooks) before trusting them. Studio never grants trust. Open **Agentes**, start a turn and look for **Turno automático**. A configured file alone does not confirm delivery.
+
+| Client | Default file | Signals |
+|---|---|---|
+| Codex | `~/.codex/hooks.json` | Prompt, tool completion, stop, interrupt, session end |
+| GitHub Copilot CLI | `~/.copilot/hooks/agent-memory-studio.json` | Prompt, tool completion, agent stop, session end |
+| [Claude Code](https://code.claude.com/docs/en/hooks) | `~/.claude/settings.json` | Prompt, tool completion, stop, failure, interrupt, session end |
+| [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/agent-memory-studio.js` | Busy, retry, idle, error |
+
+Studio respects `CODEX_HOME`, `COPILOT_HOME`, `CLAUDE_CONFIG_DIR` and `OPENCODE_CONFIG_DIR` (otherwise `XDG_CONFIG_HOME/opencode`). Use absolute paths. For an existing file, use `amk-dashboard hooks print codex` and merge only the relevant entries into the client's hooks list, preserving ECC and other handlers. Substitute your client name throughout. Avoid duplicate registrations.
+
+- `amk-dashboard hooks status codex` compares the file with the exact generated configuration for this executable.
+- Set `STUDIO_AUTO=0` in the client's environment before launching it to pause collection. Leave manual tracking available for specific commands.
+- `amk-dashboard hooks remove codex` removes only an unchanged Studio file. Remove manually merged entries individually. Restart after changes.
+
+Each client session has one active turn. **Sin señal** means more than two minutes without an event. A later tool event can restore the running state. A normal stop means the client ended its turn and does not establish whether the task succeeded. Interruptions and explicit failure events are shown separately. Clients without a turn ID cannot distinguish delayed events within a session. Avoid wrapping a monitored client with `track` unless you want an additional task.
+
+Hooks process JSON locally on standard input, ignore malformed or oversized payloads (over 1 MiB) and return no instructions to the client. The OpenCode plugin forwards only the session ID. Studio stores a SHA-256 digest of the session in the active filename and a digest of the turn ID when available. Completed turns use random filenames. Only client, kind, timestamps and status reach the activity API or a paired reader. Studio never saves prompt text, tool arguments, responses or raw IDs. Collection works with the panel closed. The same 24-hour display window and cleanup on new tasks apply to both modes.
+
 ## Track a task
 
 Open **Agentes** in the web or desktop panel. To register an execution, wrap a command you already intend to run. For example, from a Rust checkout run the following.
