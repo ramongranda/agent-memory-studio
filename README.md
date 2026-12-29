@@ -1,8 +1,23 @@
 # Agent Memory Studio
 
-A local, read-only React and TypeScript dashboard served by Rust and Axum. Vite builds one HTML file embedded in the binary. The [design specification](design/DESIGN.md) covers the Spanish interface, responsive layouts and accessibility checks.
+A local, read-only [React](https://github.com/facebook/react) and [TypeScript](https://github.com/microsoft/TypeScript) dashboard served by [Rust](https://github.com/rust-lang/rust) and [Axum](https://github.com/tokio-rs/axum). [Vite](https://github.com/vitejs/vite) builds one HTML file embedded in the binary. The [design specification](design/DESIGN.md) covers the Spanish interface, responsive layouts and accessibility checks.
+
+## Agent ecosystem
+
+Agent is a family of tools for coding agents. Choose the components that fit your workflow.
+
+| Project | Role |
+| --- | --- |
+| [Agent Memory Kit](https://github.com/ramongranda/agent-memory-kit) | Share scoped Markdown memory across coding agents and manage local credentials. |
+| [SkyVektor](https://github.com/ramongranda/skyvektor) | Test desktop workflows in a simulator and compare scripted runs. |
+| [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) **(this repository)** | Explore AMK and SkyVektor results on the web and read exported snapshots on Android and iOS. |
+| [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit) | Connect agents to Jenkins, Jira, Confluence, GitHub Actions and SonarQube through MCP. |
+
+Studio reads local reports from AMK and SkyVektor. The optional AMK CLI supplies scoped data to the web panel. The native readers open exported files offline. DevOps Kit runs separately.
 
 ![Portable overview with synthetic client scores and the paired latency chart](design/preview.png)
+
+[Source contracts](contracts/sources-v1.md) · [Agent skill](skills/studio-guide/SKILL.md) · [Native builds](MOBILE.md)
 
 ## Build and run
 

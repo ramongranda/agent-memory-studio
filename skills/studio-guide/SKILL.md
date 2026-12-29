@@ -1,0 +1,14 @@
+---
+name: studio-guide
+description: "Build Agent Memory Studio, trace missing AMK or SkyVektor data, or validate an offline mobile snapshot."
+---
+
+# Agent Memory Studio
+
+Work from the Studio repository root. Read README.md and contracts/sources-v1.md first.
+
+1. For a build, run `npm --prefix apps/web ci`, `npm --prefix apps/web run build` and `cargo build --workspace --locked` in order. Rust embeds the generated web client.
+2. Start `target/debug/amk-dashboard --offline` to inspect local reports without calling the AMK CLI. Use the printed loopback address. Check the actual AMK_REPO and SKYVEKTOR_REPO paths before interpreting an empty view.
+3. For scoped memory, use the installed AMK tools in the relevant repository. For a new scripted run, use SkyVektor's own comparison workflow. Keep those implementations in their source repositories.
+4. For a mobile change, follow MOBILE.md. Compare section order with contracts/mobile-v1/example.json. Test malformed data, import and search in both readers. Keep local reports out of Git.
+5. Run the validation commands in README.md. Distinguish simulator checks from physical device checks and report any unavailable platforms.
