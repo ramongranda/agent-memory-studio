@@ -142,7 +142,7 @@ try {
   await p.getByText("ecc-test · ECC", { exact: false }).click();
   await p.getByRole("button", { name: "Añadir a favoritas" }).click();
   await p.getByRole("button", { name: "Solo favoritas", exact: false }).click();
-  await p.getByText("1 resultados").waitFor();
+  await p.getByText("1 resultado").waitFor();
   await p.route("**/api/overview", async (route) => {
     const response = await route.fetch();
     const json = await response.json();

@@ -52,7 +52,7 @@ const routes = [
 const info = [
   "Vista general del espacio de trabajo",
   "Inventario del proyecto y resultados del piloto de AMK.",
-  "Instrucciones disponibles en los dos repositorios.",
+  "Busca instrucciones por proyecto y guarda tus favoritas.",
   "Procedimientos recurrentes pendientes de revisión humana.",
   "Actividad registrada y resultados de pruebas por cliente.",
   "Compara estrategias sobre los mismos escenarios simulados.",
@@ -426,7 +426,7 @@ function Skills({ d }: { d: Data }) {
       title="Catálogo"
       action={
         <span aria-live="polite" className="muted">
-          {list.length} resultados
+          {list.length === 1 ? "1 resultado" : list.length + " resultados"}
         </span>
       }
     >
@@ -945,7 +945,7 @@ function Screens({ d, i }: { d: Data; i: number }) {
     <Card
       title="Pruebas por cliente"
       wide="small"
-      action={i === 0 ? <Jump i={4} label="Ver todos" /> : null}
+      action={i === 0 ? <Jump i={4} label="Ver pruebas" /> : null}
     >
       <Agents d={d} />
       {i !== 0 && (
@@ -1035,7 +1035,7 @@ function Screens({ d, i }: { d: Data; i: number }) {
   const metrics = (
     <>
       <Metric
-        label="Skills"
+        label="Skills de AMK y SkyVektor"
         value={format(d.skills.length)}
         detail={
           d.skills.filter((s) => s.name.startsWith("amk-")).length +
