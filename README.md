@@ -5,6 +5,7 @@ A local [React](https://github.com/facebook/react) and [TypeScript](https://gith
 [Live activity, pairing and single-use reviews](LIVE.md) · [Verified installation and updates](DESKTOP.md#verified-installation-and-optional-updates)
 
 Connect [Codex, GitHub Copilot CLI, Claude Code or OpenCode](LIVE.md#automatic-turns) to see local turns in **Agentes** without wrapping each command.
+See [agent diagnostics](LIVE.md#agent-diagnostics) to check detection, configuration, Codex permissions and recent activity.
 
 ## Agent ecosystem
 

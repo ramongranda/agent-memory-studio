@@ -1,5 +1,7 @@
+mod diagnostics;
 pub mod events;
 mod graph;
+pub mod hooks;
 pub mod live;
 mod mobile;
 mod skills;
@@ -114,6 +116,7 @@ async fn page(State(limit): State<Arc<Semaphore>>, req: Request) -> Result<Respo
         .try_acquire()
         .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
     match req.uri().path() {
+        "/api/v1/agents" => Ok(axum::Json(diagnostics::inspect().await).into_response()),
         "/api/v1/skills" => Ok(axum::Json(skills::catalog()).into_response()),
         "/api/v1/live" => Ok(axum::Json(live::snapshot(&overview(true).await)).into_response()),
         "/movil.json" => Ok((
@@ -156,6 +159,7 @@ pub async fn start(
         .route("/api/overview", get(page))
         .route("/api/v1/live", get(page))
         .route("/api/v1/skills", get(page))
+        .route("/api/v1/agents", get(page))
         .route("/movil.json", get(page))
         .route("/informe.html", get(page))
         .with_state(Arc::new(Semaphore::new(2)))

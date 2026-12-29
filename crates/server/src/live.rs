@@ -78,7 +78,6 @@ fn tasks(at: i64) -> Vec<Value> {
             std::cmp::Reverse(r["updated"].as_i64()),
         )
     });
-    rows.truncate(32);
     rows
 }
 fn modified(path: &Path) -> Option<u64> {
@@ -109,7 +108,16 @@ pub fn snapshot(data: &Value) -> Value {
             })
             .count()
     };
-    json!({"schema":"agent.live.v1","at":at,"tasks":tasks(at),"sources":{
+    let mut tasks = tasks(at);
+    let mut signals = json!({});
+    for row in tasks.iter().filter(|row| row["kind"] == "turn") {
+        let agent = row["agent"].as_str().unwrap();
+        if signals[agent].is_null() {
+            signals[agent] = row.clone();
+        }
+    }
+    tasks.truncate(32);
+    json!({"schema":"agent.live.v1","at":at,"signals":signals,"tasks":tasks,"sources":{
         "amk":{"available":repos.amk.join("skills").is_dir(),"skills":skills("amk-"),"audit":data["modified"]},
         "sky":{"available":repos.sky.join("skills").is_dir(),"skills":skills("skyvektor-"),"runs":data["runs"].as_array().map_or(0,Vec::len),"modified":modified(&repos.sky.join("target/matrix-scripted.jsonl"))},
         "devops":{"checks":checks,"modified":modified(&file)}

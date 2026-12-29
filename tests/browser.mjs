@@ -3,11 +3,12 @@ const { chromium } = createRequire(
   new URL("../apps/web/package.json", import.meta.url),
 )("playwright");
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import {
   readFileSync,
   writeFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -68,9 +69,33 @@ writeFileSync(
   resolve(tmp, "devops.json"),
   JSON.stringify({ checks: [{ status: "ok", detail: "private" }] }),
 );
+const isolated = {
+  CODEX_HOME: resolve(tmp, "codex"),
+  CLAUDE_CONFIG_DIR: resolve(tmp, "claude"),
+  COPILOT_HOME: resolve(tmp, "copilot"),
+  OPENCODE_CONFIG_DIR: resolve(tmp, "opencode"),
+  PATH: resolve(tmp, "bin"),
+};
+mkdirSync(isolated.PATH);
+writeFileSync(
+  resolve(isolated.PATH, "codex"),
+  '#!/bin/sh\necho called > "$CODEX_HOME/../invoked"\n',
+  { mode: 0o700 },
+);
+mkdirSync(isolated.CLAUDE_CONFIG_DIR);
+writeFileSync(
+  resolve(isolated.CLAUDE_CONFIG_DIR, "settings.json"),
+  '{"private":"secret"}',
+);
+execFileSync(
+  "../../target/debug/amk-dashboard",
+  ["hooks", "install", "codex"],
+  { env: { ...process.env, ...isolated } },
+);
 const server = spawn("../../target/debug/amk-dashboard", ["--offline"], {
   env: {
     ...process.env,
+    ...isolated,
     AMK_DASHBOARD_PORT: "0",
     AMK_REPO: amk,
     SKYVEKTOR_REPO: sky,
@@ -89,6 +114,23 @@ try {
   const live = await (
     await fetch(url + "api/v1/live", { headers: { "x-amk-dashboard": "1" } })
   ).json();
+  assert.equal(live.signals.codex, undefined);
+  assert.equal(live.signals.claude.status, "silent");
+  assert.equal((await fetch(url + "api/v1/agents")).status, 403);
+  const diag = await (
+    await fetch(url + "api/v1/agents", { headers: { "x-amk-dashboard": "1" } })
+  ).json();
+  assert.equal(diag.schema, "agent.diagnostics.v1");
+  assert.deepEqual(diag.clients.codex, {
+    detected: true,
+    settings: "configured",
+    permission: "unknown",
+  });
+  assert.equal(diag.clients.claude.settings, "different");
+  assert.equal(diag.clients.copilot.settings, "absent");
+  assert(!JSON.stringify(diag).includes(tmp));
+  assert(!JSON.stringify(diag).includes("secret"));
+  assert(!existsSync(resolve(tmp, "invoked")));
   assert.equal(live.schema, "agent.live.v1");
   assert.equal(live.sources.devops.checks.ok, 1);
   assert.equal(live.tasks[0].status, "done");
@@ -196,6 +238,16 @@ try {
   await p.locator(".large summary").first().click();
   await p.locator('nav a[href="#agentes"]').click();
   await p.getByText("codex · Compilación").waitFor();
+  await p.getByText("Autorización sin comprobar").waitFor();
+  await p.getByText("Qué hacer con Codex").click();
+  await p.getByText("/hooks", { exact: true }).waitFor();
+  await p.getByText("Qué hacer con GitHub Copilot CLI").click();
+  await p.getByText("amk-dashboard hooks install copilot").waitFor();
+  await p.route("**/api/v1/agents", (route) => route.abort(), { times: 1 });
+  await p.getByRole("button", { name: "Comprobar de nuevo" }).click();
+  await p.getByText(/No se pudo consultar la configuración/).waitFor();
+  await p.getByRole("button", { name: "Comprobar de nuevo" }).click();
+  await p.getByText("Autorización sin comprobar").waitFor();
   await p.getByLabel("Filtrar tareas por estado").selectOption("silent");
   await p.getByText("claude · Turno automático").waitFor();
   assert.equal(await p.getByText("codex · Compilación").count(), 0);

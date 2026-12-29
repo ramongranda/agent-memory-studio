@@ -981,3 +981,44 @@ dialog > .row:first-child {
   width: var(--s4);
   border-top: 2px solid var(--line);
 }
+.diagnostics {
+  container-type: inline-size;
+  margin-top: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+.client-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 34rem) {
+  .client-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 67rem) {
+  .client-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.client-list details {
+  margin-top: auto;
+}
+.client-list > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  font-size: var(--sm);
+}
+.client-list summary {
+  justify-content: space-between;
+  color: var(--blue);
+}
+.client-list .good {
+  color: var(--green);
+  font-weight: 600;
+}
+.client-list .attention {
+  color: var(--purple);
+}
+.client-list details p + p {
+  margin-top: var(--s2);
+}

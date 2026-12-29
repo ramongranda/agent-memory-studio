@@ -12,7 +12,7 @@ fn root(key: &str, fallback: PathBuf) -> PathBuf {
         .unwrap_or(fallback)
 }
 
-fn config(client: &str, home: &Path, binary: &str) -> io::Result<(PathBuf, String)> {
+pub(crate) fn config(client: &str, home: &Path, binary: &str) -> io::Result<(PathBuf, String)> {
     let (path, events): (_, &[(&str, &str)]) = match client {
         "codex" => (
             root("CODEX_HOME", home.join(".codex")).join("hooks.json"),
@@ -91,6 +91,23 @@ fn config(client: &str, home: &Path, binary: &str) -> io::Result<(PathBuf, Strin
     Ok((path, serde_json::to_string_pretty(&doc)? + "\n"))
 }
 
+pub(crate) fn read_settings(path: &Path) -> io::Result<Option<String>> {
+    if !path.is_absolute() {
+        return Err(io::Error::other("Client directory must be absolute"));
+    }
+    let current = match path.symlink_metadata() {
+        Ok(meta) if meta.is_file() && meta.len() < 1_048_576 => Some(fs::read_to_string(path)?),
+        Ok(_) => {
+            return Err(io::Error::other(
+                "Refusing link, special or oversized settings file",
+            ))
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e),
+    };
+    Ok(current)
+}
+
 pub fn manage(args: &[String]) -> io::Result<()> {
     let [action, client] = args else {
         return Err(io::Error::other(
@@ -107,19 +124,7 @@ pub fn manage(args: &[String]) -> io::Result<()> {
         print!("{content}");
         return Ok(());
     }
-    if !path.is_absolute() {
-        return Err(io::Error::other("Client directory must be absolute"));
-    }
-    let current = match path.symlink_metadata() {
-        Ok(meta) if meta.is_file() && meta.len() < 1_048_576 => Some(fs::read_to_string(&path)?),
-        Ok(_) => {
-            return Err(io::Error::other(
-                "Refusing link, special or oversized settings file",
-            ))
-        }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-        Err(e) => return Err(e),
-    };
+    let current = read_settings(&path)?;
     let owned = current.as_ref() == Some(&content);
     let status = match action.as_str() {
         "status" if owned => "configured",

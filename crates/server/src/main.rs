@@ -1,9 +1,8 @@
-mod hooks;
 mod pair;
 fn main() -> std::io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|s| s == "hooks") {
-        return hooks::manage(&args[1..]);
+        return amk_dashboard::hooks::manage(&args[1..]);
     }
     if args.first().is_some_and(|s| s == "event") {
         let _ = amk_dashboard::events::receive(&args[1..], std::io::stdin().lock());

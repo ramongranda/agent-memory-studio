@@ -1,5 +1,16 @@
 # Studio activity, pairing and reviews
 
+## Agent diagnostics
+
+Open **Agentes → Diagnóstico de agentes** in the local web or desktop panel. Select **Comprobar de nuevo** after changing the setup. The diagnostic is independent of historical benchmark scores.
+
+- **Detectado** means the Studio process found a client launcher on its PATH. Desktop launchers and terminals can have different environments. This does not verify login or model access.
+- **Configurado** means the Studio handlers match the CLI beside the panel executable. JSON files may contain additional hooks. The OpenCode file must match exactly. A different configuration can be intentional. Expand the client guide before changing it.
+- **Pendiente de autorización** appears only when Codex reports an untrusted or modified Studio command. Review the commands in `/hooks` yourself. A disabled handler, unavailable metadata and offline mode have separate guidance.
+- **Activo ahora** comes from automatic turn events. Manual tasks do not count. The panel selects a running turn first, otherwise the most recent signal per client, before limiting the task history to 32 entries.
+
+The protected loopback endpoint `GET /api/v1/agents` returns `agent.diagnostics.v1` with detection, settings and permission states. On opening the view or refreshing it, Studio can run `codex app-server` in the user's home directory for up to five seconds to request `hooks/list`. It never starts a model turn or grants trust. Use `--offline` to skip this subprocess. No file paths, commands or raw settings are returned. The five-second live poll uses `agent.live.v1.signals` without launching any clients. The diagnostic is excluded from portable and paired reports.
+
 ## Automatic turns
 
 Use the installed CLI at a stable path. Run only the commands for the clients you want to monitor. A user-level adapter covers all projects opened with that client.

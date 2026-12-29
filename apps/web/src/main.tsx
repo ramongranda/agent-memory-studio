@@ -661,6 +661,9 @@ const kinds = {
   analysis: "Análisis",
 };
 type Live = {
+  signals: Partial<
+    Record<ClientId, { updated: number; status: keyof typeof activityStates }>
+  >;
   schema: "agent.live.v1";
   at: number;
   sources: {
@@ -684,6 +687,211 @@ type Live = {
     status: keyof typeof activityStates;
   }[];
 };
+
+const clientNames = {
+  codex: "Codex",
+  copilot: "GitHub Copilot CLI",
+  claude: "Claude Code",
+  opencode: "OpenCode",
+};
+type ClientId = keyof typeof clientNames;
+type ClientCheck = {
+  detected: boolean;
+  settings: "configured" | "absent" | "different" | "unknown";
+  permission: "trusted" | "pending" | "disabled" | "unknown";
+};
+type Diagnosis = {
+  schema: "agent.diagnostics.v1";
+  clients: Record<ClientId, ClientCheck>;
+  offline: boolean;
+};
+const settingLabels = {
+  configured: "Configurado",
+  absent: "Sin configurar",
+  different: "Configuración distinta",
+  unknown: "Configuración inaccesible",
+};
+const permissions = {
+  trusted: "Autorizado",
+  pending: "Pendiente de autorización",
+  disabled: "Desactivado",
+  unknown: "Autorización sin comprobar",
+};
+
+function ClientHelp({
+  id,
+  check,
+  seen,
+  offline,
+}: {
+  id: ClientId;
+  check: ClientCheck;
+  seen: boolean;
+  offline: boolean;
+}) {
+  return (
+    <details>
+      <summary>Qué hacer con {clientNames[id]}</summary>
+      {!check.detected && (
+        <p>
+          Comprueba que <code>{id}</code> está instalado y en el PATH del
+          proceso de Studio. Reinicia Studio si has cambiado el PATH.
+        </p>
+      )}
+      {check.settings === "absent" && (
+        <p>
+          Ejecuta <code>amk-dashboard hooks install {id}</code> y reinicia el
+          cliente.
+        </p>
+      )}
+      {check.settings === "different" && (
+        <p>
+          Compara los ajustes con <code>amk-dashboard hooks print {id}</code>.
+          Integra solo lo que falte y conserva los demás hooks.
+        </p>
+      )}
+      {check.settings === "unknown" && (
+        <p>
+          Comprueba los permisos y la ubicación del archivo con{" "}
+          <code>amk-dashboard hooks status {id}</code>.
+        </p>
+      )}
+      {id === "codex" &&
+        check.settings === "configured" &&
+        check.permission !== "trusted" && (
+          <p>
+            {offline
+              ? "El modo sin conexión omite la consulta de permisos. "
+              : ""}
+            Abre <code>/hooks</code> en Codex, revisa los comandos de Studio y{" "}
+            {check.permission === "disabled" ? "actívalos" : "autorízalos"} si
+            confías en ellos. Vuelve a comprobar el diagnóstico.
+          </p>
+        )}
+      {check.settings === "configured" && (
+        <p>
+          {seen
+            ? "El panel recibe turnos automáticos. Si dejan de llegar, comprueba"
+            : "Inicia un turno en el cliente y espera unos segundos. Si no aparece, comprueba"}{" "}
+          que STUDIO_AUTO no sea 0 y que ambos procesos compartan STUDIO_STATE.
+        </p>
+      )}
+    </details>
+  );
+}
+function Diagnostics({
+  signals,
+  stale,
+}: {
+  signals: Live["signals"];
+  stale: boolean;
+}) {
+  const [report, setReport] = useState<Diagnosis | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let mounted = true;
+    async function check() {
+      try {
+        const res = await fetch("/api/v1/agents", {
+          headers: { "x-amk-dashboard": "1" },
+          signal: controller.signal,
+        });
+        if (!res.ok) throw Error();
+        const data: Diagnosis = await res.json();
+        if (data.schema !== "agent.diagnostics.v1") throw Error();
+        if (mounted) setReport(data);
+      } catch {
+        if (mounted) {
+          setReport(null);
+          setError(true);
+        }
+      } finally {
+        clearTimeout(timeout);
+        if (mounted) setBusy(false);
+      }
+    }
+    check();
+    return () => {
+      mounted = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [revision]);
+  return (
+    <section className="diagnostics" aria-labelledby="diagnostic-heading">
+      <div className="activity-controls">
+        <h3 id="diagnostic-heading">Diagnóstico de agentes</h3>
+        <button
+          className="jump"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError(false);
+            setRevision((n) => n + 1);
+          }}
+        >
+          <RefreshCw aria-hidden="true" size={16} />{" "}
+          {busy ? "Comprobando…" : "Comprobar de nuevo"}
+        </button>
+      </div>
+      <p role="status">
+        {error
+          ? "No se pudo consultar la configuración. Vuelve a intentarlo."
+          : busy
+            ? "Consultando los clientes locales…"
+            : "Se muestran los turnos automáticos de las últimas 24 horas."}
+      </p>
+      {report && (
+        <div className="sources client-list">
+          {(Object.keys(clientNames) as ClientId[]).map((id) => {
+            const check = report.clients[id];
+            const signal = signals?.[id];
+            const active = signal?.status === "running" && !stale;
+            return (
+              <div key={id}>
+                <b>{clientNames[id]}</b>
+                <p>
+                  {check.detected ? "Detectado" : "No detectado en PATH"} ·{" "}
+                  {settingLabels[check.settings]}
+                </p>
+                {id === "codex" && check.settings === "configured" && (
+                  <strong
+                    className={
+                      check.permission === "trusted" ? "good" : "attention"
+                    }
+                  >
+                    {permissions[check.permission]}
+                  </strong>
+                )}
+                <small className={active ? "good" : ""}>
+                  {stale
+                    ? "Actividad sin actualizar"
+                    : !signal
+                      ? "Sin turnos en 24 h"
+                      : active
+                        ? "Activo ahora"
+                        : signal.status === "silent"
+                          ? "Sin señal desde " + date(signal.updated)
+                          : "Último turno · " + date(signal.updated)}
+                </small>
+                <ClientHelp
+                  id={id}
+                  check={check}
+                  seen={!!signal}
+                  offline={report.offline}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
 
 function Activity({ compact = false }: { compact?: boolean }) {
   const [live, setLive] = useState<Live | null>(null);
@@ -748,6 +956,7 @@ function Activity({ compact = false }: { compact?: boolean }) {
             </p>
           ) : (
             <>
+              <Diagnostics signals={live.signals} stale={stale} />
               <div className="sources">
                 <div>
                   <b>Agent Memory Kit</b>
