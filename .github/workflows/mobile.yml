@@ -53,10 +53,15 @@ jobs:
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
           xcodebuild -project AMK.xcodeproj -scheme AMK -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
           ditto -c -k --keepParent DerivedData/Build/Products/Debug-iphonesimulator/AMK.app "$RUNNER_TEMP/AMK-Simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AMK-iOS-Simulator
+          path: ${{ runner.temp }}/AMK-Simulator.zip
+          if-no-files-found: error
       - name: Launch on a disposable iPhone simulator
+        timeout-minutes: 10
         run: |
-          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcrun simctl boot "$id" || xcrun simctl bootstatus "$id" -b
+          id=$(xcrun simctl list devices available -j | jq -er '[.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.name | startswith("iPhone"))] | last.udid')
           xcrun simctl bootstatus "$id" -b
           xcrun simctl install "$id" DerivedData/Build/Products/Debug-iphonesimulator/AMK.app
           xcrun simctl launch "$id" io.github.ramongranda.amk
@@ -64,9 +69,7 @@ jobs:
           xcrun simctl io "$id" screenshot "$RUNNER_TEMP/AMK-iOS.png"
           xcrun simctl terminate "$id" io.github.ramongranda.amk
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: AMK-iOS-Simulator
-          path: |
-            ${{ runner.temp }}/AMK-Simulator.zip
-            ${{ runner.temp }}/AMK-iOS.png
+          name: AMK-iOS-Screenshot
+          path: ${{ runner.temp }}/AMK-iOS.png
+          if-no-files-found: error
