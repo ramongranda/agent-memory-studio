@@ -1,0 +1,165 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const server = spawn("target/debug/amk-dashboard", ["--offline"], {
+  env: { ...process.env, AMK_DASHBOARD_PORT: "0" },
+});
+let browser;
+try {
+  const [line] = await once(server.stdout, "data");
+  const url = line.toString().trim();
+  const errors = [];
+  assert.equal((await fetch(url + "api/overview")).status, 403);
+  assert.equal(
+    (
+      await fetch(url + "api/overview", {
+        headers: { "x-amk-dashboard": "1", origin: "https://invalid.example" },
+      })
+    ).status,
+    403,
+  );
+  browser = await chromium.launch();
+  const p = await browser.newPage();
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.goto(url);
+  await p.waitForSelector(".metric");
+  await p.addScriptTag({
+    content: readFileSync("node_modules/axe-core/axe.min.js", "utf8"),
+  });
+  const pages = await p
+    .locator("nav a")
+    .evaluateAll((links) => links.map((el) => el.hash));
+  assert.equal(pages.length, 8);
+  const css = readFileSync("src/style.css", "utf8");
+  for (const [, value] of css.matchAll(
+    /(?:^|\s)(?:gap|(?:margin|padding)(?:-[a-z-]+)?):\s*([^;]+);/gm,
+  )) {
+    assert.doesNotMatch(
+      value,
+      /[0-9](px|rem|em|vh|vw)/,
+      "Raw spacing outside shared scale",
+    );
+  }
+  await p.locator(".legend button").first().click();
+  assert.equal(await p.locator(".graph polyline").count(), 1);
+  await p.locator(".legend button").first().click();
+  assert.equal(await p.locator(".graph polyline").count(), 2);
+  await p.locator(".large summary").first().click();
+  assert.equal(await p.locator(".large tbody tr").count(), 20);
+  await p.locator(".large summary").first().click();
+  mkdirSync("target/screens", { recursive: true });
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await p.setViewportSize({ width, height: 900 });
+    for (const hash of pages) {
+      await p.evaluate((hash) => (location.hash = hash), hash);
+      await p.waitForFunction(
+        (hash) => document.querySelector("nav [aria-current]").hash === hash,
+        hash,
+      );
+      const misaligned = await p.evaluate(() => {
+        const heading = document
+          .querySelector("main .heading")
+          .getBoundingClientRect();
+        return Array.from(document.querySelectorAll("main > .card")).some(
+          (el) => {
+            const rect = el.getBoundingClientRect();
+            return (
+              Math.abs(rect.left - heading.left) > 1 ||
+              Math.abs(rect.right - heading.right) > 1
+            );
+          },
+        );
+      });
+      if (misaligned) errors.push([width, hash, "misaligned panel"]);
+      const bad = await p.evaluate(() =>
+        Array.from(
+          document.querySelectorAll(
+            "main,header,.metric,.card,button,a,summary,.legend",
+          ),
+        )
+          .filter(
+            (el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1,
+          )
+          .map((el) => el.className || el.textContent.slice(0, 20)),
+      );
+      if (bad.length) errors.push([width, hash, bad]);
+      if (width === 1440 || width === 768 || width === 390) {
+        const issues = await p.evaluate(async () =>
+          (
+            await axe.run(document, {
+              runOnly: {
+                type: "tag",
+                values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+              },
+            })
+          ).violations.map((v) => [
+            v.id,
+            v.nodes.slice(0, 2).map((n) => n.target),
+          ]),
+        );
+        if (issues.length) errors.push([width, hash, issues]);
+      }
+      await p.screenshot({
+        path: "target/screens/" + width + hash + ".png",
+        fullPage: true,
+      });
+    }
+    if (width === 1440) await p.getByLabel("Usar tema oscuro").click();
+    if (width === 768) await p.getByLabel("Usar tema claro").click();
+  }
+  await p.setViewportSize({ width: 768, height: 960 });
+  await p.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  for (const hash of pages) {
+    await p.evaluate((hash) => (location.hash = hash), hash);
+    await p.waitForFunction(
+      (hash) => document.querySelector("nav [aria-current]").hash === hash,
+      hash,
+    );
+    if (
+      await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+    )
+      errors.push(["200%", hash]);
+  }
+  await p.evaluate(() => (document.documentElement.style.fontSize = ""));
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.getByLabel("Abrir menú").click();
+  await p.keyboard.press("Escape");
+  await p.locator("nav").waitFor({ state: "hidden" });
+  await p.getByLabel("Abrir menú").click();
+  await p.locator('nav a[href="#skills"]').click();
+  await p
+    .locator('input[aria-label="Buscar por nombre o descripción"]')
+    .fill("no-such-skill");
+  await p.getByText("No hay coincidencias.", { exact: false }).waitFor();
+  await p.keyboard.press("Control+k");
+  await p.locator("dialog input").fill("SkyVektor");
+  await p.locator('dialog a[href="#skyvektor"]').click();
+  await p.getByRole("heading", { level: 1, name: "SkyVektor" }).waitFor();
+  if (await p.locator("select").count())
+    await p.locator("select").selectOption("C");
+  const file = resolve("target/screens/offline.html");
+  const response = await fetch(url + "informe.html");
+  assert.ok(response.ok);
+  writeFileSync(file, await response.text());
+  await p.context().setOffline(true);
+  await p.goto(pathToFileURL(file).href);
+  await p.waitForSelector(".metric");
+  assert.equal(await p.locator("a[download]").count(), 0);
+  const portable = await p.evaluate(() =>
+    JSON.parse(document.querySelector("meta[name=amk]").content),
+  );
+  assert.equal(portable.notes, null);
+  assert.equal(portable.counts, null);
+  assert.equal(portable.patterns, undefined);
+  assert.deepEqual(errors, []);
+  console.log(
+    "PASS 8 routes, 5 widths, axe, navigation, keyboard, filters, offline report and origin checks",
+  );
+} finally {
+  server.kill();
+  await browser?.close();
+}

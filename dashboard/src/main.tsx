@@ -1,0 +1,1050 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  LayoutDashboard,
+  Database,
+  Blocks,
+  Lightbulb,
+  Bot,
+  Orbit,
+  ChartNoAxesCombined,
+  ShieldCheck,
+  ArrowUpRight,
+  ChevronRight,
+  Layers,
+  Download,
+  RefreshCw,
+  Monitor,
+  Info,
+  CircleCheck,
+  FileText,
+  Search,
+  Menu,
+  X,
+  Moon,
+  Sun,
+  ArrowRight,
+  HardDrive,
+  type LucideIcon,
+} from "lucide-react";
+import "./style.css";
+
+const pages = [
+  ["Resumen", LayoutDashboard],
+  ["Memoria", Database],
+  ["Skills", Blocks],
+  ["Aprendizaje", Lightbulb],
+  ["Agentes", Bot],
+  ["SkyVektor", Orbit],
+  ["Evaluaciones", ChartNoAxesCombined],
+  ["Gobernanza", ShieldCheck],
+] as const;
+const routes = [
+  "resumen",
+  "memoria",
+  "skills",
+  "aprendizaje",
+  "agentes",
+  "skyvektor",
+  "evaluaciones",
+  "gobernanza",
+];
+const info = [
+  "Vista general del espacio de trabajo",
+  "Inventario del proyecto y resultados del piloto de AMK.",
+  "Instrucciones disponibles en los dos repositorios.",
+  "Procedimientos recurrentes pendientes de revisión humana.",
+  "Cobertura de las pruebas por cliente.",
+  "Compara estrategias sobre los mismos escenarios simulados.",
+  "Resultados sintéticos y comparación histórica de latencia.",
+  "Hallazgos de la última auditoría de skills.",
+];
+type Run = { arm: string; ok: boolean; ms: number; checks: number };
+type Client = { status: string; passed: number; total: number };
+type Data = {
+  at: number;
+  modified: number | null;
+  skills: { name: string; description: string }[];
+  notes: null | { name: string; kind: string }[];
+  counts: Record<string, number> | null;
+  latency: number[][];
+  runs: Run[];
+  report: null | { clients: Record<string, Client>; findings: string[][] };
+};
+type Candidate = {
+  context: string;
+  steps: string[];
+  support: number;
+  review_existing: string[];
+};
+const meta = document.querySelector<HTMLMetaElement>("meta[name=amk]")!.content;
+const portable = meta !== "local";
+const format = (n: number) =>
+  n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+const date = (t: number) =>
+  new Date(t * 1000).toLocaleString("es-ES", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const median = (x: number[]) => {
+  const a = [...x].sort((a, b) => a - b);
+  return (a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2;
+};
+async function request(path: string) {
+  const r = await fetch("/api/" + path, {
+    headers: { "x-amk-dashboard": "1" },
+  });
+  if (!r.ok) throw Error();
+  return r.json();
+}
+function link(i: number) {
+  return "#" + routes[i];
+}
+function Card({
+  title,
+  children,
+  wide = "",
+  action,
+}: {
+  title: string;
+  children: ReactNode;
+  wide?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <section className={"card " + wide}>
+      <div className="cardhead">
+        <h2>{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+function Jump({ i, label = "Ver detalle" }: { i: number; label?: string }) {
+  return (
+    <a className="jump" href={link(i)} aria-label={label + " · " + pages[i][0]}>
+      {label}
+      <ArrowRight size={16} />
+    </a>
+  );
+}
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="empty">{children}</p>;
+}
+function Evidence({ children }: { children: ReactNode }) {
+  return (
+    <details className="evidence">
+      <summary>
+        <Info size={16} />
+        Ficha de evidencia
+      </summary>
+      <p>{children}</p>
+    </details>
+  );
+}
+function Metric({
+  icon: Icon,
+  label,
+  value,
+  detail,
+  i,
+  tone,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  detail: string;
+  i: number;
+  tone: string;
+}) {
+  return (
+    <a className={"metric card " + tone} href={link(i)}>
+      <div className="row">
+        <span className="tile">
+          <Icon />
+        </span>
+        <span>{label}</span>
+        <ArrowUpRight className="end" size={18} />
+      </div>
+      <strong>{value}</strong>
+      <span className="muted">{detail}</span>
+    </a>
+  );
+}
+function Chart({ data }: { data: number[][] }) {
+  const [show, set] = useState(0);
+  const [point, hover] = useState<number | null>(null);
+  if (!data.length) return <Empty>No hay informe de latencia.</Empty>;
+  const values = [0, 1].map((k) =>
+    Array.from({ length: Math.ceil(data.length / 15) }, (_, i) =>
+      median(data.slice(i * 15, i * 15 + 15).map((r) => r[k])),
+    ),
+  );
+  const count = values[0].length;
+  const low = Math.floor((Math.min(...values.flat()) - 1) / 4) * 4;
+  const step = Math.max(
+    1,
+    Math.ceil((Math.max(...values.flat()) - low + 1) / 4),
+  );
+  const x = (i: number) => (i * 600) / Math.max(1, count - 1);
+  const y = (n: number) => 180 - ((n - low) * 45) / step;
+  const ids = ["Referencia", "Candidata"];
+  return (
+    <>
+      <div className="legend" role="group" aria-label="Series de latencia">
+        {ids.map((s, k) => (
+          <button
+            key={s}
+            aria-pressed={show === 0 || show === k + 1}
+            onClick={() => set(show === 0 ? 2 - k : 0)}
+          >
+            <i className={"dot series" + k} />
+            {s}
+          </button>
+        ))}
+        <span className="end muted">ms</span>
+      </div>
+      <div className="plot" onPointerLeave={() => hover(null)}>
+        <div className="axis">
+          {[4, 3, 2, 1, 0].map((n) => (
+            <span key={n}>{low + n * step}</span>
+          ))}
+        </div>
+        <div
+          className="graph"
+          onPointerMove={(e) => {
+            const b = e.currentTarget.getBoundingClientRect();
+            hover(
+              Math.max(
+                0,
+                Math.min(
+                  count - 1,
+                  Math.round(((e.clientX - b.left) * (count - 1)) / b.width),
+                ),
+              ),
+            );
+          }}
+        >
+          <svg
+            viewBox="0 0 600 180"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {[0, 45, 90, 135, 180].map((v) => (
+              <path
+                key={v}
+                d={"M0 " + v + " H600"}
+                stroke="var(--line)"
+                strokeDasharray={v === 180 ? "" : "4 4"}
+              />
+            ))}
+            {values.map((a, k) =>
+              show === 0 || show === k + 1 ? (
+                <g key={k}>
+                  <polyline
+                    vectorEffect="non-scaling-stroke"
+                    fill="none"
+                    stroke={"var(--series" + k + ")"}
+                    strokeDasharray={k === 0 ? "7 4" : undefined}
+                    strokeWidth="3"
+                    strokeLinejoin="round"
+                    points={a.map((v, i) => x(i) + "," + y(v)).join(" ")}
+                  />
+                  {a.map((v, i) => (
+                    <circle
+                      key={i}
+                      cx={x(i)}
+                      cy={y(v)}
+                      r={point === i ? 5 : 3}
+                      fill={"var(--series" + k + ")"}
+                    />
+                  ))}
+                </g>
+              ) : null,
+            )}
+            {point !== null && (
+              <path
+                d={"M" + x(point) + " 0 v180"}
+                stroke="currentColor"
+                strokeDasharray="3 4"
+              />
+            )}
+          </svg>
+          <div className="ticks">
+            {Array.from(
+              new Set([
+                1,
+                ...Array.from({ length: 4 }, (_, i) =>
+                  Math.ceil(((i + 1) * count) / 4),
+                ),
+              ]),
+            ).map((i) => (
+              <span key={i} style={{ left: x(i - 1) / 6 + "%" }}>
+                {i}
+              </span>
+            ))}
+          </div>
+          {point !== null && (
+            <div
+              className="tip"
+              style={point < count / 2 ? { right: 0 } : { left: 0 }}
+            >
+              Lote {point + 1}
+              {ids.map((s, k) => (
+                <div key={s}>
+                  {s} · {format(values[k][point])} ms
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <details>
+        <summary>Mediana por lote · {data.length} consultas</summary>
+        <div className="scroll">
+          <table>
+            <caption>
+              Latencia desde el inicio hasta la respuesta, en milisegundos
+            </caption>
+            <thead>
+              <tr>
+                <th>Lote</th>
+                {ids.map((s) => (
+                  <th key={s}>{s}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {values[0].map((n, i) => (
+                <tr key={i}>
+                  <th>{i + 1}</th>
+                  <td>{format(n)}</td>
+                  <td>{format(values[1][i])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </>
+  );
+}
+function Agents({ d }: { d: Data }) {
+  return (
+    <div className="agents">
+      {["Codex", "Copilot", "OpenCode"].map((name, k) => {
+        const c = d.report?.clients[name.toLowerCase()];
+        const ok = c?.status === "measured";
+        const Icon = [Blocks, Bot, Monitor][k];
+        return (
+          <div key={name} className="agent">
+            <div className="row">
+              <Icon size={20} />
+              <b>{name}</b>
+              <span className="end">
+                {ok ? c.passed + " / " + c.total : c ? "Caducada" : "Sin medir"}
+              </span>
+            </div>
+            {ok ? (
+              <progress aria-label={name} value={c.passed} max={c.total} />
+            ) : (
+              <div className="track" />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function Skills({ d }: { d: Data }) {
+  const [filter, set] = useState("");
+  const [project, select] = useState("");
+  const list = d.skills.filter(
+    (s) =>
+      s.name.startsWith(project) &&
+      (s.name + " " + s.description)
+        .toLowerCase()
+        .includes(filter.toLowerCase().trim()),
+  );
+  return (
+    <Card
+      title="Catálogo"
+      action={
+        <span aria-live="polite" className="muted">
+          {list.length} resultados
+        </span>
+      }
+    >
+      <div className="filters">
+        <label>
+          <Search size={20} />
+          <input
+            aria-label="Buscar por nombre o descripción"
+            type="search"
+            value={filter}
+            placeholder="Buscar por nombre o descripción"
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        <select
+          aria-label="Proyecto"
+          value={project}
+          onChange={(e) => select(e.target.value)}
+        >
+          <option value="">Todos los proyectos</option>
+          <option value="amk-">Agent Memory Kit</option>
+          <option value="skyvektor-">SkyVektor</option>
+        </select>
+      </div>
+      {!list.length && (
+        <Empty>No hay coincidencias. Cambia la búsqueda o el proyecto.</Empty>
+      )}
+      {list.map((s) => (
+        <details key={s.name} className="entry">
+          <summary>
+            <Blocks size={18} />
+            {s.name}
+          </summary>
+          <p lang="en">{s.description}</p>
+        </details>
+      ))}
+      <Evidence>
+        Descripciones originales de los archivos SKILL.md de AMK y SkyVektor. El
+        catálogo no confirma la activación del cliente.
+      </Evidence>
+    </Card>
+  );
+}
+function Sky({ d }: { d: Data }) {
+  const [choice, choose] = useState("B");
+  if (!d.runs.length)
+    return (
+      <Card title="Comparador">
+        <Empty>No hay resultados de la matriz simulada de SkyVektor.</Empty>
+      </Card>
+    );
+  const names: Record<string, string> = {
+    A: "Sin evidencia",
+    B: "Con evidencia",
+    C: "Con verificación",
+  };
+  const stats = Object.keys(names).map((k) => {
+    const a = d.runs.filter((r) => r.arm === k);
+    return {
+      k,
+      n: a.length,
+      ok: a.filter((r) => r.ok).length,
+      ms: median(a.map((r) => r.ms)),
+      checks: a.reduce((t, r) => t + r.checks, 0),
+    };
+  });
+  const change = (v: number, unit: string) =>
+    Math.abs(v) < 0.05
+      ? "se mantiene"
+      : (v > 0 ? "sube " : "baja ") + format(Math.abs(v)) + " " + unit;
+  const a = stats[0],
+    b = stats.find((s) => s.k === choice)!;
+  return (
+    <Card title="Comparador de estrategias">
+      <div className="filters">
+        <select
+          aria-label="Estrategia frente a A"
+          value={choice}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="B">A frente a B · Con evidencia</option>
+          <option value="C">A frente a C · Con verificación</option>
+        </select>
+      </div>
+      {a.n && a.n === b.n ? (
+        <p className="callout">
+          Con {b.k}, la tasa de acierto{" "}
+          <b>
+            {change(100 * (b.ok / b.n - a.ok / a.n), "puntos porcentuales")}
+          </b>{" "}
+          y la latencia mediana <b>{change(b.ms - a.ms, "ms")}</b> frente a A.
+        </p>
+      ) : (
+        <Empty>No hay grupos de igual tamaño para comparar.</Empty>
+      )}
+      <div className="pairs">
+        {[a, b].map((r) => (
+          <article key={r.k}>
+            <h3>
+              {r.k} · {names[r.k]}
+            </h3>
+            <p>
+              {r.ok} de {r.n} decisiones correctas
+            </p>
+            <p>
+              {r.n ? format(r.ms) + " ms" : "Sin datos"} · {r.checks}{" "}
+              comprobaciones
+            </p>
+          </article>
+        ))}
+      </div>
+      <Evidence>
+        SkyVektor · target/matrix-scripted.jsonl. Casos simulados con evidencia
+        sintética. Los tiempos dependen del equipo. No se ejecutan acciones en
+        el escritorio.
+      </Evidence>
+    </Card>
+  );
+}
+function Learning() {
+  const [patterns, set] = useState<Candidate[] | null | undefined>();
+  const [busy, wait] = useState(false);
+  return (
+    <Card title="Patrones de trabajo">
+      <p>
+        AMK compara secuencias de pasos con tres fuentes independientes. Una
+        variante puede añadir una inspección o una consulta de estado.
+      </p>
+      {portable ? (
+        <Empty>
+          Las propuestas privadas solo están disponibles en el equipo de origen.
+        </Empty>
+      ) : (
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={async () => {
+            wait(true);
+            try {
+              set(await request("patterns"));
+            } catch {
+              set(null);
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          {busy ? "Consultando…" : "Consultar patrones"}
+        </button>
+      )}
+      <div aria-live="polite">
+        {patterns === null ? (
+          <Empty>
+            No se pudo consultar AMK. Comprueba la vinculación local.
+          </Empty>
+        ) : patterns?.length === 0 ? (
+          <Empty>No hay propuestas vigentes.</Empty>
+        ) : (
+          patterns?.map((p, i) => (
+            <article key={i}>
+              <h3>{p.context}</h3>
+              <p>{p.steps.join(" → ")}</p>
+              <p>
+                {p.support} fuentes ·{" "}
+                {p.review_existing.join(", ") || "Sin skill asociada"}
+              </p>
+            </article>
+          ))
+        )}
+      </div>
+      <Evidence>
+        Consulta local de amk patterns. No crea borradores ni concede permisos.
+      </Evidence>
+    </Card>
+  );
+}
+
+function Screens({ d, i }: { d: Data; i: number }) {
+  const measured = Object.values(d.report?.clients || {}).filter(
+    (c) => c.status === "measured",
+  );
+  const n = measured.reduce((t, c) => t + c.total, 0),
+    ok = measured.reduce((t, c) => t + c.passed, 0);
+  const chart = (
+    <Card
+      title="Latencia de recuperación"
+      wide="large"
+      action={i === 0 ? <Jump i={6} /> : null}
+    >
+      <Chart data={d.latency} />
+      {i !== 0 && (
+        <Evidence>
+          eval/reports/paired-latency.json · Medianas de 15 consultas
+          consecutivas sobre 10 000 notas. Las dos versiones procesaron los
+          mismos casos. Es una prueba histórica.
+        </Evidence>
+      )}
+    </Card>
+  );
+  const clients = (
+    <Card
+      title="Agentes"
+      wide="small"
+      action={i === 0 ? <Jump i={4} label="Ver todos" /> : null}
+    >
+      <Agents d={d} />
+      {i !== 0 && (
+        <Evidence>
+          Última auditoría local de AMK. Las pruebas sintéticas miden selección,
+          activación y contenido esperado. Un cliente sin medición no cuenta
+          como fallo.
+        </Evidence>
+      )}
+    </Card>
+  );
+  const note = (
+    <Card
+      title="Notas del proyecto"
+      wide="half"
+      action={i === 0 ? <Jump i={1} label="Ver memoria" /> : null}
+    >
+      {d.notes?.length ? (
+        d.notes.map((r) => (
+          <div className="entry row" key={r.name}>
+            <FileText size={18} />
+            <span>{r.name}</span>
+            <small className="end">
+              {r.kind === "managed" ? "AMK" : "Markdown"}
+            </small>
+          </div>
+        ))
+      ) : (
+        <Empty>
+          {portable
+            ? "Las notas privadas se excluyen del informe."
+            : d.notes
+              ? "Inventario vacío."
+              : "Inventario local no disponible."}
+        </Empty>
+      )}
+      {i !== 0 && (
+        <Evidence>
+          amk inventory · Solo se muestran nombres de la memoria vinculada a
+          Agent Memory Kit.
+        </Evidence>
+      )}
+    </Card>
+  );
+  const audit = (
+    <Card
+      title="Revisión de skills"
+      wide="half"
+      action={i === 0 ? <Jump i={7} label="Ver revisión" /> : null}
+    >
+      {!d.report ? (
+        <Empty>No se encontró el informe de auditoría local.</Empty>
+      ) : portable ? (
+        <p>Los hallazgos se consultan en el equipo de origen.</p>
+      ) : d.report.findings.length ? (
+        d.report.findings.map(([kind, name, detail], k) => (
+          <article key={k}>
+            <h3>{name}</h3>
+            <p>
+              {kind} · {detail}
+            </p>
+          </article>
+        ))
+      ) : (
+        <div className="row good">
+          <span className="tile">
+            <CircleCheck />
+          </span>
+          <div>
+            <b>Sin hallazgos</b>
+            <p>La última revisión no propuso cambios.</p>
+          </div>
+        </div>
+      )}
+      {d.modified && (
+        <p className="muted">Informe local · {date(d.modified)}</p>
+      )}
+      {i !== 0 && (
+        <Evidence>
+          target/skill-audit/report.json · Revisión de referencias locales,
+          solapamiento textual y resultados medidos. Las propuestas requieren
+          aprobación humana.
+        </Evidence>
+      )}
+    </Card>
+  );
+  const metrics = (
+    <>
+      <Metric
+        label="Skills"
+        value={format(d.skills.length)}
+        detail={
+          d.skills.filter((s) => s.name.startsWith("amk-")).length +
+          " de AMK · " +
+          d.skills.filter((s) => s.name.startsWith("skyvektor-")).length +
+          " de SkyVektor"
+        }
+        icon={Blocks}
+        i={2}
+        tone="blue"
+      />
+      <Metric
+        label="Pruebas superadas"
+        value={n ? ok + " / " + n : "Sin datos"}
+        detail={measured.length + " clientes evaluados"}
+        icon={CircleCheck}
+        i={4}
+        tone="mint"
+      />
+      <Metric
+        label="Simulaciones"
+        value={format(d.runs.length)}
+        detail={d.runs.length ? "Matriz de SkyVektor" : "Matriz no disponible"}
+        icon={Orbit}
+        i={5}
+        tone="purple"
+      />
+    </>
+  );
+  if (i === 2) return <Skills d={d} />;
+  if (i === 3) return <Learning />;
+  if (i === 5) return <Sky d={d} />;
+  if (i === 1)
+    return (
+      <div className="grid">
+        {note}
+        <Card title="Piloto de memoria" wide="half">
+          {d.counts ? (
+            Object.entries(d.counts).map(([k, v]) => (
+              <div key={k} className="entry row">
+                {(
+                  {
+                    reused: "Reutilizaciones",
+                    "no-match": "Sin coincidencia",
+                    obsolete: "Respuestas obsoletas",
+                    "repeated-correction": "Correcciones repetidas",
+                  } as Record<string, string>
+                )[k] || k}
+                <b className="end">{v}</b>
+              </div>
+            ))
+          ) : (
+            <Empty>Sin medición local.</Empty>
+          )}
+          <Evidence>
+            amk pilot status · Recuento de observaciones del período activo en
+            el proyecto.
+          </Evidence>
+        </Card>
+      </div>
+    );
+  if (i === 4)
+    return (
+      <>
+        {clients}
+        <Card title="Cómo se evalúa">
+          <p>
+            Se prueban veinte solicitudes de clasificación y cuatro situaciones
+            de uso. La activación debe coincidir con la skill esperada y la
+            respuesta debe incluir el dato solicitado.
+          </p>
+          <Jump i={6} label="Ver evaluaciones" />
+        </Card>
+      </>
+    );
+  if (i === 6)
+    return (
+      <>
+        {chart}
+        <Card title="Resultados por cliente">
+          <Agents d={d} />
+          <Jump i={4} label="Consultar metodología" />
+        </Card>
+      </>
+    );
+  if (i === 7)
+    return (
+      <>
+        {audit}
+        <Card title="Privacidad y permisos">
+          <p>
+            El panel solo consulta datos. Las acciones de escritorio y la
+            aprobación de cambios permanecen fuera del panel.
+          </p>
+          <p>
+            El informe portátil incluye datos de pruebas, simulaciones y
+            descripciones del catálogo. Excluye notas, actividad del piloto y
+            propuestas privadas.
+          </p>
+        </Card>
+      </>
+    );
+  return (
+    <div className="grid">
+      {metrics}
+      {chart}
+      {clients}
+      {note}
+      {audit}
+    </div>
+  );
+}
+
+function App() {
+  const route = () => Math.max(0, routes.indexOf(location.hash.slice(1)));
+  const [i, select] = useState(route);
+  const [d, data] = useState<Data | null>(null);
+  const [busy, wait] = useState(false),
+    [error, fail] = useState(false),
+    [menu, toggle] = useState(false);
+  const [dark, theme] = useState(
+    () => matchMedia("(prefers-color-scheme:dark)").matches,
+  );
+  const modal = useRef<HTMLDialogElement>(null),
+    heading = useRef<HTMLHeadingElement>(null),
+    open = useRef<HTMLButtonElement>(null);
+  const [q, query] = useState("");
+  const refresh = async () => {
+    wait(true);
+    fail(false);
+    try {
+      data(portable ? JSON.parse(meta) : await request("overview"));
+    } catch {
+      fail(true);
+    } finally {
+      wait(false);
+    }
+  };
+  function search() {
+    query("");
+    modal.current?.showModal();
+  }
+  useEffect(() => {
+    refresh();
+    const change = () => {
+      select(route());
+      toggle(false);
+      modal.current?.close();
+      window.scrollTo(0, 0);
+      setTimeout(() => heading.current?.focus(), 0);
+    };
+    const resized = () => {
+      if (matchMedia("(min-width:64.01rem)").matches) toggle(false);
+    };
+    addEventListener("resize", resized);
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        search();
+      }
+      if (e.key === "Escape") {
+        toggle(false);
+      }
+    };
+    addEventListener("hashchange", change);
+    addEventListener("keydown", key);
+    return () => {
+      removeEventListener("resize", resized);
+      removeEventListener("hashchange", change);
+      removeEventListener("keydown", key);
+    };
+  }, []);
+  useEffect(() => {
+    document.title = pages[i][0] + " · Agent Memory Kit";
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [i, dark]);
+  const matches = pages
+    .map(([name, Icon], index) => ({ name, Icon, index }))
+    .filter((p) =>
+      (p.name + " " + info[p.index]).toLowerCase().includes(q.toLowerCase()),
+    );
+  return (
+    <>
+      <a
+        className="skip"
+        href="#contenido"
+        onClick={(e) => {
+          e.preventDefault();
+          heading.current?.focus();
+        }}
+      >
+        Saltar al contenido
+      </a>
+      <div
+        className={"shell " + (menu ? "opened" : "")}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            toggle(false);
+            requestAnimationFrame(() => open.current?.focus());
+          }
+        }}
+      >
+        <aside id="side">
+          <div className="brand">
+            <span className="logo">
+              <Layers size={24} />
+            </span>
+            <b>Agent Memory Kit</b>
+            <button
+              className="mobile end"
+              aria-label="Cerrar menú"
+              onClick={() => {
+                toggle(false);
+                requestAnimationFrame(() => open.current?.focus());
+              }}
+            >
+              <X />
+            </button>
+          </div>
+          <nav aria-label="Secciones">
+            {pages.map(([name, Icon], j) => (
+              <div key={name}>
+                {[0, 4, 6].includes(j) && (
+                  <p className="group">
+                    {j === 0
+                      ? "Espacio de trabajo"
+                      : j === 4
+                        ? "Integraciones"
+                        : "Supervisión"}
+                  </p>
+                )}
+                <a
+                  href={link(j)}
+                  aria-current={i === j ? "page" : undefined}
+                  onClick={() => {
+                    toggle(false);
+                    requestAnimationFrame(() => heading.current?.focus());
+                  }}
+                >
+                  <Icon />
+                  {name}
+                </a>
+              </div>
+            ))}
+          </nav>
+          <div className="sidefoot">
+            <HardDrive />
+            <div>
+              <b>{portable ? "Informe portátil" : "Entorno local"}</b>
+              <small>Solo lectura</small>
+            </div>
+          </div>
+        </aside>
+        {menu && (
+          <button
+            className="veil"
+            aria-label="Ocultar menú"
+            onClick={() => toggle(false)}
+          />
+        )}
+        <div className="workspace" inert={menu}>
+          <header>
+            <button
+              ref={open}
+              className="mobile"
+              aria-label="Abrir menú"
+              aria-expanded={menu}
+              aria-controls="side"
+              onClick={() => {
+                toggle(true);
+                setTimeout(
+                  () =>
+                    document
+                      .querySelector<HTMLElement>("#side button")
+                      ?.focus(),
+                  0,
+                );
+              }}
+            >
+              <Menu />
+            </button>
+            <div className="crumb">
+              <span>Panel</span>
+              <ChevronRight size={16} />
+              <b>{pages[i][0]}</b>
+            </div>
+            <button
+              className="search end"
+              title="Buscar secciones"
+              aria-keyshortcuts="Control+k Meta+k"
+              onClick={search}
+            >
+              <Search size={18} />
+              <span>Buscar secciones</span>
+              <kbd>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd>
+            </button>
+            <button
+              className="icon"
+              aria-label={dark ? "Usar tema claro" : "Usar tema oscuro"}
+              onClick={() => theme(!dark)}
+            >
+              {dark ? <Sun /> : <Moon />}
+            </button>
+            {!portable && (
+              <button
+                className="icon"
+                aria-label="Actualizar datos"
+                disabled={busy}
+                onClick={refresh}
+              >
+                <RefreshCw className={busy ? "spin" : ""} />
+              </button>
+            )}
+          </header>
+          <main id="contenido">
+            <div className="heading">
+              <div>
+                <h1 ref={heading} tabIndex={-1}>
+                  {pages[i][0]}
+                </h1>
+                <p>
+                  {i === 0 && d
+                    ? (portable ? "Informe del " : "Actualizado el ") +
+                      date(d.at)
+                    : info[i]}
+                </p>
+              </div>
+              {!portable && (
+                <a className="primary" href="/informe.html" download="AMK.html">
+                  <Download size={18} />
+                  Informe portátil
+                </a>
+              )}
+            </div>
+            <div role="status">
+              {busy
+                ? "Actualizando datos…"
+                : error
+                  ? "No se pudieron leer los datos. Vuelve a intentarlo."
+                  : ""}
+            </div>
+            {d && <Screens key={i} d={d} i={i} />}
+          </main>
+        </div>
+      </div>
+      <dialog aria-label="Buscar secciones" ref={modal}>
+        <div className="row">
+          <input
+            type="search"
+            autoFocus
+            aria-label="Nombre de la sección"
+            placeholder="Buscar secciones"
+            value={q}
+            onChange={(e) => query(e.target.value)}
+          />
+          <button
+            aria-label="Cerrar búsqueda"
+            onClick={() => modal.current?.close()}
+          >
+            <X />
+          </button>
+        </div>
+        {matches.map(({ name, Icon, index }) => (
+          <a
+            className="row entry"
+            key={name}
+            href={link(index)}
+            onClick={() => modal.current?.close()}
+          >
+            <Icon />
+            {name}
+          </a>
+        ))}
+        {!matches.length && <Empty>No hay resultados.</Empty>}
+      </dialog>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

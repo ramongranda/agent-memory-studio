@@ -1,0 +1,226 @@
+use axum::{
+    extract::{Request, State},
+    http::{header, StatusCode},
+    middleware::{self, Next},
+    response::{Html, Response},
+    routing::get,
+    Router,
+};
+use std::{process::Stdio, sync::Arc, time::Duration};
+use tokio::{net::TcpListener, process::Command, sync::Semaphore};
+
+async fn guard(
+    State(host): State<String>,
+    request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    let h = request.headers();
+    if h.get(header::HOST).and_then(|v| v.to_str().ok()) != Some(&host)
+        || h.get(header::ORIGIN)
+            .is_some_and(|v| v != format!("http://{host}").as_str())
+        || (request.uri().path().starts_with("/api/")
+            && h.get("x-amk-dashboard").is_none_or(|v| v != "1"))
+        || h.get("sec-fetch-site").is_some_and(|v| v == "cross-site")
+    {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let mut res = next.run(request).await;
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    res.headers_mut().insert(header::CONTENT_SECURITY_POLICY, "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'".parse().unwrap());
+    Ok(res)
+}
+
+const INDEX: &str = include_str!("../dist/index.html");
+
+fn portable_report(report: &Value) -> Value {
+    let Some(clients) = report["clients"].as_object() else {
+        return Value::Null;
+    };
+    let mut scores = json!({});
+    for name in ["codex", "copilot", "opencode"] {
+        if let Some(item) = clients.get(name) {
+            scores[name] = match (
+                item["status"].as_str(),
+                item["passed"].as_u64(),
+                item["total"].as_u64(),
+            ) {
+                (Some("measured"), Some(passed), Some(total)) if passed <= total && total > 0 => {
+                    json!({"status":"measured","passed":passed,"total":total})
+                }
+                _ => json!({"status":"stale"}),
+            };
+        }
+    }
+    json!({"clients":scores,"findings":[]})
+}
+
+async fn page(State(limit): State<Arc<Semaphore>>, req: Request) -> Result<Response, StatusCode> {
+    use axum::response::IntoResponse;
+    let _permit = limit
+        .try_acquire()
+        .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
+    match req.uri().path() {
+        "/informe.html" => {
+            let mut snapshot = overview(true).await;
+            snapshot["report"] = portable_report(&snapshot["report"]);
+            let data = snapshot
+                .to_string()
+                .replace('&', "&amp;")
+                .replace('"', "&quot;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            let page = INDEX.replacen("content=\"local\"", &format!("content=\"{data}\""), 1);
+            Ok((
+                [(header::CONTENT_DISPOSITION, "attachment; filename=AMK.html")],
+                Html(page),
+            )
+                .into_response())
+        }
+        "/api/patterns" => Ok(axum::Json(patterns().await).into_response()),
+        _ => Ok(axum::Json(overview(false).await).into_response()),
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let port = std::env::var("AMK_DASHBOARD_PORT")
+        .ok()
+        .map(|s| s.parse::<u16>().expect("Invalid port"))
+        .unwrap_or(0);
+    let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+    let host = listener.local_addr().unwrap().to_string();
+    let app = Router::new()
+        .route("/", get(|| async { Html(INDEX) }))
+        .route("/api/patterns", get(page))
+        .route("/api/overview", get(page))
+        .route("/informe.html", get(page))
+        .with_state(Arc::new(Semaphore::new(2)))
+        .layer(middleware::from_fn_with_state(host.clone(), guard));
+    println!("http://{host}/");
+    axum::serve(listener, app).await.unwrap();
+}
+
+use serde_json::{json, Value};
+use std::{fs, path::Path};
+const BASE: &str = env!("CARGO_MANIFEST_DIR");
+fn root() -> &'static Path {
+    Path::new(BASE).parent().unwrap()
+}
+
+fn read(path: &Path) -> Option<String> {
+    if path.canonicalize().ok()? != path || path.metadata().ok()?.len() > 8_000_000 {
+        return None;
+    }
+    fs::read_to_string(path).ok()
+}
+
+async fn amk(args: &[&str]) -> Value {
+    if std::env::args().any(|a| a == "--offline") {
+        return Value::Null;
+    }
+    let mut c = Command::new("amk");
+    c.arg("--repo")
+        .arg(root())
+        .args(args)
+        .stdin(Stdio::null())
+        .kill_on_drop(true);
+    if let Ok(Ok(out)) = tokio::time::timeout(Duration::from_secs(40), c.output()).await {
+        if out.status.success() {
+            return serde_json::from_slice(&out.stdout).unwrap_or_default();
+        }
+    }
+    Value::Null
+}
+
+async fn patterns() -> Value {
+    let response = amk(&["patterns"]).await;
+    response["candidates"].as_array().map(|rows|Value::Array(rows.iter().map(|r|json!({
+        "context":r["context"],"steps":r["steps"],"support":r["support"],"review_existing":r["review_existing"]
+    })).collect())).unwrap_or_default()
+}
+
+async fn overview(export: bool) -> Value {
+    let base = root();
+    let sky = base.parent().unwrap().join("skyvektor");
+    let mut skills = Vec::new();
+    for dir in [base, &sky] {
+        for entry in fs::read_dir(dir.join("skills"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if let Some(text) = read(&entry.path().join("SKILL.md")) {
+                if let Some(desc) = text.lines().find_map(|s| s.strip_prefix("description: ")) {
+                    skills.push(json!({"name":entry.file_name().to_string_lossy(),"description":desc.trim_matches('"')}));
+                }
+            }
+        }
+    }
+    skills.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    let file = base.join("target/skill-audit/report.json");
+    let report = read(&file).and_then(|s| serde_json::from_str::<Value>(&s).ok());
+    let modified = file
+        .metadata()
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs());
+    let runs: Vec<_> = read(&sky.join("target/matrix-scripted.jsonl"))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| {
+        let r:Value=serde_json::from_str(line).ok()?;
+        if r["source"]!="scripted" || !matches!(r["arm"].as_str(),Some("A"|"B"|"C")){return None}
+        Some(json!({"arm":r["arm"],"ok":r["correct"].as_bool()?,"ms":r["duration_ns"].as_u64()? as f64/1e6,"checks":r["checks"].as_u64()?}))
+    })
+    .collect();
+
+    let (inv, pilot) = if export {
+        (Value::Null, Value::Null)
+    } else {
+        tokio::join!(amk(&["inventory"]), amk(&["pilot", "status"]))
+    };
+    let latency = read(&base.join("eval/reports/paired-latency.json"))
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .unwrap_or_default();
+    let mut names = vec![];
+    for kind in ["managed", "legacy"] {
+        for path in inv[kind]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            names.push(
+                json!({"kind":kind,"name":Path::new(path).file_stem().and_then(|s|s.to_str())}),
+            );
+        }
+    }
+    let latency_rows: Vec<_> = latency["paired_latency_ms"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|r| {
+            Some([
+                r["baseline"]["total"].as_f64()?,
+                r["current"]["total"].as_f64()?,
+            ])
+        })
+        .collect();
+    json!({"latency":latency_rows,"at":time::OffsetDateTime::now_utc().unix_timestamp(),"modified":modified,"skills":skills,"runs":runs,
+        "report":report,"notes":if inv["status"]=="ok"{Some(names)}else{None},"counts":pilot["counts"]})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn report_only_exports_known_measurements() {
+        let private = json!({"clients":{"codex":{"status":"measured","passed":2,"total":2,"extra":"private"},"private":{}}, "findings":["private"]});
+        let clean = portable_report(&private);
+        assert!(!clean.to_string().contains("private"));
+        assert_eq!(clean["clients"]["codex"]["passed"], 2);
+        assert_eq!(portable_report(&Value::Null), Value::Null);
+    }
+}
