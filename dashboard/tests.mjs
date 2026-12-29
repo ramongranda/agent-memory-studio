@@ -22,6 +22,38 @@ try {
     ).status,
     403,
   );
+  const mobileResponse = await fetch(url + "movil.json");
+  assert.equal(mobileResponse.status, 200);
+  assert.match(
+    mobileResponse.headers.get("content-disposition"),
+    /AMK-movil\.json/,
+  );
+  const mobile = await mobileResponse.json();
+  const sample = JSON.parse(readFileSync("mobile/sample/example.json", "utf8"));
+  assert.deepEqual(Object.keys(mobile).sort(), ["at", "schema", "sections"]);
+  assert.equal(mobile.schema, "amk.mobile.v1");
+  assert.equal(mobile.schema, sample.schema);
+  assert.deepEqual(
+    mobile.sections.map((page) => page.id),
+    sample.sections.map((page) => page.id),
+  );
+  for (const section of mobile.sections) {
+    assert.deepEqual(Object.keys(section).sort(), [
+      "id",
+      "rows",
+      "source",
+      "title",
+    ]);
+    for (const row of section.rows) {
+      assert.deepEqual(Object.keys(row).sort(), ["detail", "label", "percent"]);
+      assert.ok(
+        row.percent === null ||
+          (Number.isInteger(row.percent) &&
+            row.percent >= 0 &&
+            row.percent <= 100),
+      );
+    }
+  }
   browser = await chromium.launch();
   const p = await browser.newPage();
   p.on("pageerror", (e) => errors.push(e.message));

@@ -1,0 +1,44 @@
+# Native report readers
+
+The Android app uses Kotlin and Jetpack Compose (API 26+). The iPhone and iPad app uses SwiftUI (iOS 17+). Both open the same offline snapshot. The Rust exporter and the two apps run without Python.
+
+## Read a report
+
+1. Open the local dashboard and select **Para móvil**. The browser saves `AMK-movil.json` from `/movil.json`.
+2. Transfer the file privately to the device. Keep the dashboard bound to loopback.
+3. Choose **Importar** and select the JSON document. Check **Informe importado** and the timestamp. Open **Skills** to search the catalog.
+4. To update the data, export and import again. **Ver ejemplo** restores the bundled sample.
+
+The readers keep the current report in memory. The original download and any transferred copies remain in the file system until you remove them. The file can include skill names, descriptions and benchmark results. Review it before sharing. Scoped note filenames, private patterns, pilot counts and detailed audit findings stay out of the export. There is no live sync or remote control.
+
+## Compatibility
+
+The [Rust exporter](src/mobile.rs) produces `amk.mobile.v1`. Both readers test against the [shared example](mobile/sample/example.json). Keep its section IDs and order stable within v1. For a breaking change, update both readers before switching the exporter.
+
+- The JSON document is limited to 1 MiB. The root contains `schema`, `at` (Unix seconds) and `sections`.
+- Each section has an ID, title, source and up to 500 rows.
+- Each row has a label, detail and an optional integer percentage from 0 to 100. Text fields must be nonblank and at most 4096 UTF-16 code units.
+
+## Build and verify
+
+Run each block from the dashboard directory. Android requires JDK 21, Gradle 8.11.1 and Android SDK 35.
+
+```sh
+cd mobile/android
+gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+On macOS with Xcode, an iOS simulator runtime and XcodeGen installed, run the following.
+
+```sh
+cd mobile/ios
+swiftc Sources/Report.swift Tests/main.swift -o /tmp/amk-check-report
+/tmp/amk-check-report
+xcodegen generate
+xcodebuild -project AMK.xcodeproj -scheme AMK -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+Open the generated project in Xcode to select a simulator or configure development signing for a device. The [mobile workflow](../.github/workflows/mobile.yml) produces a debug APK and a simulator build for testing. Store distribution requires separate signing.

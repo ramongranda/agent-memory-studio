@@ -16,6 +16,10 @@ cargo run --locked --release
 
 Open the printed loopback address. Stop the process with Ctrl+C. To use a persistent command, run `install -Dm755 target/release/amk-dashboard "$HOME/.local/bin/amk-dashboard"`. The binary reads from the build checkout and its sibling `skyvektor`. Rebuild if you move it. Use `amk-dashboard --offline` to skip all external CLI calls. The embedded web client and server require no Python or Node at runtime. The optional AMK command may use its own Python dependencies.
 
+## Native apps
+
+Choose **Para móvil** to download a snapshot for Android or iOS. See the [mobile guide](MOBILE.md) for import, privacy, compatibility and build instructions.
+
 ## Evidence and privacy
 
 - The skills catalog reads the two local skills directories. The latency comparison reads the historical AMK experiment in `eval/reports/paired-latency.json`. Each point is the median of 15 consecutive responses, with a separate table.
