@@ -31,6 +31,7 @@ writeFileSync(
 for (const [dir, skill] of [
   [amk, "amk-test"],
   [sky, "skyvektor-test"],
+  [resolve(tmp, "ecc"), "ecc-test"],
 ]) {
   const folder = resolve(dir, "skills", skill);
   mkdirSync(folder, { recursive: true });
@@ -63,6 +64,8 @@ const server = spawn("../../target/debug/amk-dashboard", ["--offline"], {
     AMK_REPO: amk,
     SKYVEKTOR_REPO: sky,
     STUDIO_STATE: tmp,
+    ECC_REPO: resolve(tmp, "ecc"),
+    STUDIO_REPO: resolve(tmp, "studio"),
     STUDIO_DEVOPS_REPORT: resolve(tmp, "devops.json"),
   },
 });
@@ -134,6 +137,34 @@ try {
     .locator("nav a")
     .evaluateAll((links) => links.map((el) => el.hash));
   assert.equal(pages.length, 8);
+  await p.locator('nav a[href="#skills"]').click();
+  await p.getByLabel("Proyecto", { exact: true }).selectOption("ECC");
+  await p.getByText("ecc-test · ECC", { exact: false }).click();
+  await p.getByRole("button", { name: "Añadir a favoritas" }).click();
+  await p.getByRole("button", { name: "Solo favoritas", exact: false }).click();
+  await p.getByText("1 resultados").waitFor();
+  await p.route("**/api/overview", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.notes = [
+      { kind: "managed", name: "Primera" },
+      { kind: "legacy", name: "Segunda" },
+    ];
+    json.edges = [[0, 1]];
+    await route.fulfill({ response, json });
+  });
+  await p.goto(url + "#memoria");
+  await p.reload();
+  await p.getByLabel("Centrar grafo").selectOption("0");
+  await p.locator(".branches button").filter({ hasText: "Destino" }).click();
+  await p.locator(".branches button").filter({ hasText: "Origen" }).waitFor();
+  await p.unroute("**/api/overview");
+  await p.goto(url);
+  await p.reload();
+  await p.waitForSelector(".metric");
+  await p.addScriptTag({
+    content: readFileSync("node_modules/axe-core/axe.min.js", "utf8"),
+  });
   const css = readFileSync("src/style.css", "utf8");
   for (const [, value] of css.matchAll(
     /(?:^|\s)(?:gap|(?:margin|padding)(?:-[a-z-]+)?):\s*([^;]+);/gm,

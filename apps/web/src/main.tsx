@@ -363,9 +363,60 @@ function Agents({ d }: { d: Data }) {
 function Skills({ d }: { d: Data }) {
   const [filter, set] = useState("");
   const [project, select] = useState("");
-  const list = d.skills.filter(
+  type Skill = {
+    name: string;
+    description: string;
+    project: string;
+    copies: { client: string; matches: boolean }[];
+  };
+  const [catalog, update] = useState<Skill[] | null>(null);
+  const [saved, save] = useState<string[]>(() => {
+    try {
+      const a = JSON.parse(localStorage.getItem("studio.skills") || "[]");
+      return Array.isArray(a) ? a : [];
+    } catch {
+      return [];
+    }
+  });
+  const [favorites, only] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (!portable)
+      request("v1/skills")
+        .then((v) => {
+          if (active) update(v);
+        })
+        .catch(() => {
+          if (active) update([]);
+        });
+    return () => {
+      active = false;
+    };
+  }, [d]);
+  const all: Skill[] = catalog?.length
+    ? catalog
+    : d.skills.map((s) => ({
+        ...s,
+        project: s.name.startsWith("amk-") ? "AMK" : "SkyVektor",
+        copies: [],
+      }));
+  const key = (s: Skill) => s.project + "/" + s.name;
+  function toggle(skill: Skill) {
+    const value = key(skill);
+    const next = saved.includes(value)
+      ? saved.filter((v) => v !== value)
+      : [...saved, value];
+    save(next);
+    try {
+      localStorage.setItem("studio.skills", JSON.stringify(next));
+    } catch {
+      /* Session only. */
+    }
+  }
+  const list = all.filter(
     (s) =>
-      s.name.startsWith(project) &&
+      (!project || s.project === project) &&
+      (!favorites || saved.includes(key(s))) &&
       (s.name + " " + s.description)
         .toLowerCase()
         .includes(filter.toLowerCase().trim()),
@@ -396,25 +447,65 @@ function Skills({ d }: { d: Data }) {
           onChange={(e) => select(e.target.value)}
         >
           <option value="">Todos los proyectos</option>
-          <option value="amk-">Agent Memory Kit</option>
-          <option value="skyvektor-">SkyVektor</option>
+          <option value="AMK">Agent Memory Kit</option>
+          <option value="SkyVektor">SkyVektor</option>
+          {!portable && (
+            <>
+              <option>ECC</option>
+              <option>Studio</option>
+            </>
+          )}
         </select>
       </div>
+      {!portable && (
+        <button
+          className="jump"
+          aria-pressed={favorites}
+          onClick={() => only(!favorites)}
+        >
+          {favorites ? "Ver todas" : "Solo favoritas"} · {saved.length}
+        </button>
+      )}
       {!list.length && (
         <Empty>No hay coincidencias. Cambia la búsqueda o el proyecto.</Empty>
       )}
       {list.map((s) => (
-        <details key={s.name} className="entry">
+        <details key={key(s)} className="entry">
           <summary>
             <Blocks size={18} />
-            {s.name}
+            {s.name} · {s.project}
           </summary>
           <p lang="en">{s.description}</p>
+          {!portable && (
+            <>
+              <p>
+                {s.copies.length
+                  ? s.copies
+                      .map(
+                        (c) =>
+                          c.client +
+                          (c.matches ? " · coincide" : " · diferente"),
+                      )
+                      .join(", ")
+                  : "Sin copia directa detectada"}
+              </p>
+              <button
+                className="jump"
+                aria-pressed={saved.includes(key(s))}
+                onClick={() => toggle(s)}
+              >
+                {saved.includes(key(s))
+                  ? "Quitar de favoritas"
+                  : "Añadir a favoritas"}
+              </button>
+            </>
+          )}
         </details>
       ))}
       <Evidence>
-        Descripciones originales de los archivos SKILL.md de AMK y SkyVektor. El
-        catálogo no confirma la activación del cliente.
+        Las copias directas se comparan con el SKILL.md original. Los plugins
+        pueden proporcionar otras versiones. El catálogo no confirma la
+        activación del cliente.
       </Evidence>
     </Card>
   );
