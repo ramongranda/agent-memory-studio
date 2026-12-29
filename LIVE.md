@@ -1,5 +1,16 @@
 # Studio activity, pairing and reviews
 
+## Notification center
+
+The bell in the local web and desktop header opens **Notificaciones**. The unread count follows you across sections until you reload or close the panel. Mark individual groups or all groups as read. Following an alert opens **Agentes** or **Memoria** and marks it as read. There are no system push notifications, remote deliveries or automatic retries.
+
+- The shared live poll groups task failures and interrupted manual trackers by client, task kind and status over the last 24 hours. Each group shows the latest time and occurrence count. A newer event marks the group unread again. The server calculates `agent.live.v1.alerts` before limiting visible history to 32 tasks. Past failures remain visible until they expire.
+- A silent automatic turn raises a warning after two minutes without events when that client has no running turn and its latest signal is silent. New activity or a terminal event clears the warning. A disconnected panel identifies stale activity.
+- For an existing memory sync command, use `amk-dashboard track local memory-sync -- COMMAND [ARGS]` in place of running it directly. The wrapper runs that command once. A failed exit is reported as a memory sync failure. Choose `sync` for unrelated transfers. Studio cannot observe unregistered external sync jobs.
+- Loading or refreshing the overview checks the AMK inventory within the existing graph limits. With `STUDIO_VAULT` configured, the panel flags Markdown filenames containing `.sync-conflict-` and ordered Git merge markers. **Memoria** labels affected notes. These are review candidates, including possible examples in code blocks. Compare both versions in your sync tool before making edits. Studio never modifies the vault. Check the scanned count for incomplete coverage.
+
+Only scoped note indices and a scanned count are added to the overview. Portable reports exclude those details. Mobile pairing retains the existing task summary without the notification center or read state.
+
 ## Agent diagnostics
 
 Open **Agentes → Diagnóstico de agentes** in the local web or desktop panel. Select **Comprobar de nuevo** after changing the setup. The diagnostic is independent of historical benchmark scores.
@@ -49,7 +60,7 @@ Open **Agentes** in the web or desktop panel. To register an execution, wrap a c
 amk-dashboard track codex test -- cargo test --locked
 ```
 
-The wrapper forwards the command's standard streams and exit code. Agent labels are self-reported. Supported labels are `codex`, `copilot`, `opencode`, `claude` and `local`. Task kinds are `build`, `test`, `review`, `analysis`, `sync` and `deploy`. Studio does not discover unrelated processes or capture arguments, output or prompts.
+The wrapper forwards the command's standard streams and exit code. Agent labels are self-reported. Supported labels are `codex`, `copilot`, `opencode`, `claude` and `local`. Task kinds are `build`, `test`, `review`, `analysis`, `sync`, `memory-sync` and `deploy`. Studio does not discover unrelated processes or capture arguments, output or prompts.
 
 The tracker records the label, kind, timestamps and status in `~/.agent-memory-studio/tasks`. Set `STUDIO_STATE` to change the parent directory for all Studio processes. The tracker writes every three seconds. A gap longer than 15 seconds marks a running task as interrupted. That status describes the tracker only. A child process could still be running. The panel shows up to 32 entries from the last 24 hours, with running tasks first. Old tracker files are cleaned up on the next tracked execution.
 
@@ -61,7 +72,7 @@ Use the loopback address printed by `amk-dashboard`. The client sends the `x-amk
 curl -fsS -H 'x-amk-dashboard: 1' http://127.0.0.1:4178/api/v1/live
 ```
 
-`agent.live.v1` returns the observation time, registered tasks and source summaries for AMK, SkyVektor and [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit). Studio refreshes every five seconds while the overview or activity view is open. The dates on the source cards refer to the underlying files. An old diagnostic can remain visible when a service is unavailable.
+`agent.live.v1` returns the observation time, registered tasks and source summaries for AMK, SkyVektor and [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit). Studio refreshes every five seconds while the local panel is open. The dates on the source cards refer to the underlying files. An old diagnostic can remain visible when a service is unavailable.
 
 DevOps Kit's `doctor --json` contacts configured services using your credentials. Studio never schedules that call. To display an existing report, set `STUDIO_DEVOPS_REPORT` to its absolute path or place it in `~/.agent-memory-studio/devops.json`. To explicitly refresh it from a trusted shell on Linux or macOS with DevOps Kit installed, run the following.
 

@@ -26,6 +26,7 @@ pub async fn paired_report() -> Value {
         };
         let kind = match task["kind"].as_str() {
             Some("turn") => "Turno automático",
+            Some("memory-sync") => "Sincronización de memoria",
             other => other.unwrap_or_default(),
         };
         let agent = task["agent"].as_str().unwrap_or_default();
@@ -278,8 +279,9 @@ async fn overview(export: bool) -> Value {
             ])
         })
         .collect();
+    let (edges, conflicts) = graph::inspect(&inv);
     json!({"latency":latency_rows,"at":time::OffsetDateTime::now_utc().unix_timestamp(),"modified":modified,"skills":skills,"runs":runs,
-        "report":report,"edges":graph::edges(&inv),"notes":if inv["status"]=="ok"{Some(names)}else{None},"counts":pilot["counts"]})
+        "report":report,"edges":edges,"conflicts":conflicts,"notes":if inv["status"]=="ok"{Some(names)}else{None},"counts":pilot["counts"]})
 }
 
 #[cfg(test)]

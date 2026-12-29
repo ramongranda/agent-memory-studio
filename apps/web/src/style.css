@@ -1022,3 +1022,53 @@ dialog > .row:first-child {
 .client-list details p + p {
   margin-top: var(--s2);
 }
+.bell {
+  position: relative;
+}
+.bell span {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: var(--radius);
+  padding-inline: var(--s1);
+  min-width: 1.25rem;
+  background: var(--btn);
+  color: white;
+  font-size: var(--xs);
+  font-weight: 600;
+}
+.notices {
+  text-align: left;
+  overscroll-behavior: contain;
+}
+.notice {
+  display: grid;
+  gap: var(--s2);
+  padding-block: var(--s4);
+}
+.notice h3 svg {
+  flex: none;
+  color: var(--purple);
+}
+.notice .activity-controls {
+  margin: 0;
+}
+@media (max-width: 24rem) {
+  header .crumb {
+    display: none;
+  }
+}
+@media (max-width: 16rem) {
+  header {
+    flex-wrap: wrap;
+  }
+}
+.conflict-label {
+  color: var(--purple);
+}
+.notice p {
+  padding: 0;
+}
+.notices > .entry:last-child {
+  margin-top: var(--s4);
+}

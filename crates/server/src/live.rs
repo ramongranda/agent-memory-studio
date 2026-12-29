@@ -37,7 +37,7 @@ fn allowed(agent: &str, kind: &str) -> bool {
     matches!(agent, "codex" | "copilot" | "opencode" | "claude" | "local")
         && matches!(
             kind,
-            "build" | "test" | "review" | "sync" | "deploy" | "analysis"
+            "build" | "test" | "review" | "sync" | "memory-sync" | "deploy" | "analysis"
         )
 }
 fn task(v: &Value, at: i64) -> Option<Value> {
@@ -80,6 +80,37 @@ fn tasks(at: i64) -> Vec<Value> {
     });
     rows
 }
+// Aggregate before the visible history is truncated. Input rows are already
+// sanitized and ordered by running first, then by most recent update.
+fn alerts(tasks: &[Value], signals: &Value) -> Vec<Value> {
+    let mut groups = std::collections::BTreeMap::new();
+    for row in tasks {
+        let agent = row["agent"].as_str().unwrap();
+        let kind = row["kind"].as_str().unwrap();
+        let status = row["status"].as_str().unwrap();
+        match status {
+            "failed" => (),
+            "interrupted" if kind != "turn" => (),
+            "silent" if signals[agent]["status"] == "silent" => (),
+            _ => continue,
+        }
+        let entry = groups.entry((agent, kind, status)).or_insert_with(|| {
+            json!({
+                "agent": agent, "kind":kind, "status":status, "updated":row["updated"], "count":0
+            })
+        });
+        entry["count"] = json!(entry["count"].as_u64().unwrap() + 1);
+    }
+    let mut rows: Vec<Value> = groups.into_values().collect();
+    rows.sort_by_key(|row| {
+        (
+            row["status"] != "failed",
+            std::cmp::Reverse(row["updated"].as_i64()),
+        )
+    });
+    rows
+}
+
 fn modified(path: &Path) -> Option<u64> {
     path.metadata()
         .ok()?
@@ -116,8 +147,9 @@ pub fn snapshot(data: &Value) -> Value {
             signals[agent] = row.clone();
         }
     }
+    let alerts = alerts(&tasks, &signals);
     tasks.truncate(32);
-    json!({"schema":"agent.live.v1","at":at,"signals":signals,"tasks":tasks,"sources":{
+    json!({"schema":"agent.live.v1","at":at,"alerts":alerts,"signals":signals,"tasks":tasks,"sources":{
         "amk":{"available":repos.amk.join("skills").is_dir(),"skills":skills("amk-"),"audit":data["modified"]},
         "sky":{"available":repos.sky.join("skills").is_dir(),"skills":skills("skyvektor-"),"runs":data["runs"].as_array().map_or(0,Vec::len),"modified":modified(&repos.sky.join("target/matrix-scripted.jsonl"))},
         "devops":{"checks":checks,"modified":modified(&file)}
@@ -197,5 +229,20 @@ mod tests {
         assert!(task(&v, 90000).is_none());
         v["kind"] = json!("arbitrary");
         assert!(task(&v, 5).is_none());
+    }
+    #[test]
+    fn groups_errors_and_clears_silent_warning_on_recovery() {
+        let failed = json!({"agent":"local","kind":"memory-sync","status":"failed","updated":30});
+        let silent = json!({"agent":"codex","kind":"turn","status":"silent","updated":20});
+        let rows = [failed.clone(), failed, silent.clone()];
+        let alerts_before = alerts(&rows, &json!({"codex":silent}));
+        assert_eq!(alerts_before.len(), 2);
+        assert_eq!(alerts_before[0]["count"], 2);
+        assert_eq!(alerts_before[0]["kind"], "memory-sync");
+        assert_eq!(
+            alerts(&rows, &json!({"codex":{"status":"running"}})).len(),
+            1
+        );
+        assert_eq!(alerts(&rows, &json!({"codex":{"status":"done"}})).len(), 1);
     }
 }

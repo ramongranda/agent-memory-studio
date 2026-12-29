@@ -69,6 +69,18 @@ writeFileSync(
   resolve(tmp, "devops.json"),
   JSON.stringify({ checks: [{ status: "ok", detail: "private" }] }),
 );
+for (const i of [1, 2])
+  writeFileSync(
+    resolve(tmp, "tasks/memory-" + i + ".json"),
+    JSON.stringify({
+      agent: "local",
+      kind: "memory-sync",
+      started: now - 210,
+      updated: now - 190 - i,
+      status: "failed",
+      args: "private",
+    }),
+  );
 const isolated = {
   CODEX_HOME: resolve(tmp, "codex"),
   CLAUDE_CONFIG_DIR: resolve(tmp, "claude"),
@@ -114,6 +126,9 @@ try {
   const live = await (
     await fetch(url + "api/v1/live", { headers: { "x-amk-dashboard": "1" } })
   ).json();
+  assert.equal(live.alerts.length, 2);
+  assert.equal(live.alerts[0].count, 2);
+  assert.equal(live.alerts[0].kind, "memory-sync");
   assert.equal(live.signals.codex, undefined);
   assert.equal(live.signals.claude.status, "silent");
   assert.equal((await fetch(url + "api/v1/agents")).status, 403);
@@ -191,6 +206,31 @@ try {
     .locator("nav a")
     .evaluateAll((links) => links.map((el) => el.hash));
   assert.equal(pages.length, 8);
+  const notices = p.getByRole("dialog", { name: "Notificaciones" });
+  await p.getByRole("button", { name: "Notificaciones · 2 sin leer" }).click();
+  await notices.getByText("Claude Code sin señal").waitFor();
+  assert.deepEqual(
+    await p.evaluate(async () =>
+      (
+        await axe.run(document, {
+          runOnly: {
+            type: "tag",
+            values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+          },
+        })
+      ).violations.map((v) => v.id),
+    ),
+    [],
+  );
+  await notices.getByText(/2 casos/).waitFor();
+  await notices.getByText("Fallo · Sincronización de memoria").waitFor();
+  await notices.getByText("Marcar como leída", { exact: true }).first().click();
+  await notices.getByText("Marcar como no leída", { exact: true }).click();
+  await notices.getByText("Marcar todas como leídas").click();
+  await p.keyboard.press("Escape");
+  await p
+    .getByRole("button", { name: "Notificaciones · 0 sin leer" })
+    .waitFor();
   await p.locator('nav a[href="#skills"]').click();
   await p.getByLabel("Proyecto", { exact: true }).selectOption("ECC");
   await p.getByText("ecc-test · ECC", { exact: false }).click();
@@ -204,11 +244,20 @@ try {
       { kind: "managed", name: "Primera" },
       { kind: "legacy", name: "Segunda" },
     ];
+    json.conflicts = { indices: [1], scanned: 2 };
     json.edges = [[0, 1]];
     await route.fulfill({ response, json });
   });
   await p.goto(url + "#memoria");
   await p.reload();
+  await p.getByRole("button", { name: "Notificaciones · 3 sin leer" }).click();
+  await notices.getByText("Posible conflicto de memoria").waitFor();
+  await p.setViewportSize({ width: 320, height: 700 });
+  assert(await notices.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await notices.screenshot({ path: "target/screens/notifications.png" });
+  await notices.getByText("Revisar memoria").click();
+  await p.locator(".conflict-label").first().waitFor();
+  await p.setViewportSize({ width: 1280, height: 900 });
   await p.getByLabel("Centrar grafo").selectOption("0");
   await p.locator(".branches button").filter({ hasText: "Destino" }).click();
   await p.locator(".branches button").filter({ hasText: "Origen" }).waitFor();
@@ -251,7 +300,7 @@ try {
   await p.getByLabel("Filtrar tareas por estado").selectOption("silent");
   await p.getByText("claude · Turno automático").waitFor();
   assert.equal(await p.getByText("codex · Compilación").count(), 0);
-  await p.getByLabel("Filtrar tareas por estado").selectOption("failed");
+  await p.getByLabel("Filtrar tareas por estado").selectOption("running");
   await p.getByText("Sin tareas con ese estado.").waitFor();
   await p.getByLabel("Filtrar tareas por estado").selectOption("");
   mkdirSync("target/screens", { recursive: true });
@@ -360,6 +409,8 @@ try {
     ["amk-test", "skyvektor-test"],
   );
   assert.equal(portable.notes, null);
+  assert.equal(portable.conflicts, null);
+  assert.equal(await p.locator(".bell").count(), 0);
   assert.equal(portable.counts, null);
   assert.equal(portable.patterns, undefined);
   assert.deepEqual(errors, []);

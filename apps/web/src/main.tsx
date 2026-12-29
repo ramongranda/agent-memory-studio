@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Notifications, type Incident } from "./Notifications";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
@@ -62,6 +70,7 @@ const info = [
 type Run = { arm: string; ok: boolean; ms: number; checks: number };
 type Client = { status: string; passed: number; total: number };
 type Data = {
+  conflicts: { indices: number[]; scanned: number } | null;
   edges: [number, number][] | null;
   at: number;
   modified: number | null;
@@ -657,10 +666,12 @@ const kinds = {
   test: "Pruebas",
   review: "Revisión",
   sync: "Sincronización",
+  "memory-sync": "Sincronización de memoria",
   deploy: "Despliegue",
   analysis: "Análisis",
 };
 type Live = {
+  alerts: Incident[];
   signals: Partial<
     Record<ClientId, { updated: number; status: keyof typeof activityStates }>
   >;
@@ -893,11 +904,12 @@ function Diagnostics({
   );
 }
 
-function Activity({ compact = false }: { compact?: boolean }) {
+function useLive() {
   const [live, setLive] = useState<Live | null>(null);
   const [stale, setStale] = useState(false);
-  const [filter, setFilter] = useState("");
+
   useEffect(() => {
+    if (portable) return;
     let stopped = false;
     let timer: number;
     async function poll() {
@@ -925,6 +937,15 @@ function Activity({ compact = false }: { compact?: boolean }) {
       clearTimeout(timer);
     };
   }, []);
+  return { live, stale };
+}
+const LiveContext = createContext<ReturnType<typeof useLive>>({
+  live: null,
+  stale: false,
+});
+function Activity({ compact = false }: { compact?: boolean }) {
+  const { live, stale } = useContext(LiveContext);
+  const [filter, setFilter] = useState("");
   const tasks = live?.tasks.filter((t) => !filter || t.status === filter) ?? [];
   const active = live?.tasks.filter((t) => t.status === "running").length ?? 0;
   const sources = live?.sources;
@@ -1176,10 +1197,15 @@ function Screens({ d, i }: { d: Data; i: number }) {
       action={i === 0 ? <Jump i={1} label="Ver memoria" /> : null}
     >
       {d.notes?.length ? (
-        d.notes.map((r) => (
+        d.notes.map((r, index) => (
           <div className="entry row" key={r.name}>
             <FileText size={18} />
-            <span>{r.name}</span>
+            <span>
+              {r.name}
+              {d.conflicts?.indices.includes(index) && (
+                <strong className="conflict-label"> · Posible conflicto</strong>
+              )}
+            </span>
             <small className="end">
               {r.kind === "managed" ? "AMK" : "Markdown"}
             </small>
@@ -1365,6 +1391,7 @@ function Screens({ d, i }: { d: Data; i: number }) {
 }
 
 function App() {
+  const activity = useLive();
   const route = () => Math.max(0, routes.indexOf(location.hash.slice(1)));
   const [i, select] = useState(route);
   const [d, data] = useState<Data | null>(null);
@@ -1409,7 +1436,7 @@ function App() {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        search();
+        if (!document.querySelector(".notices[open]")) search();
       }
       if (e.key === "Escape") {
         toggle(false);
@@ -1547,6 +1574,18 @@ function App() {
               <span>Buscar secciones</span>
               <kbd>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd>
             </button>
+            {!portable && (
+              <Notifications
+                incidents={activity.live?.alerts}
+                stale={activity.stale}
+                conflicts={error ? null : (d?.conflicts ?? null)}
+                memoryAt={d?.at}
+                total={d?.notes?.length ?? 0}
+                date={date}
+                kinds={kinds}
+                clients={clientNames}
+              />
+            )}
             <button
               className="icon"
               aria-label={dark ? "Usar tema claro" : "Usar tema oscuro"}
@@ -1606,7 +1645,9 @@ function App() {
                   ? "No se pudieron leer los datos. Vuelve a intentarlo."
                   : ""}
             </div>
-            {d && <Screens key={i} d={d} i={i} />}
+            <LiveContext.Provider value={activity}>
+              {d && <Screens key={i} d={d} i={i} />}
+            </LiveContext.Provider>
           </main>
         </div>
       </div>
