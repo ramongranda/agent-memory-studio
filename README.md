@@ -12,7 +12,7 @@ Agent is a family of tools for coding agents. Choose the components that fit you
 | --- | --- |
 | [Agent Memory Kit](https://github.com/ramongranda/agent-memory-kit) | Share scoped Markdown memory across coding agents and manage local credentials. |
 | [SkyVektor](https://github.com/ramongranda/skyvektor) | Test desktop workflows in a simulator and compare scripted runs. |
-| [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) **(this repository)** | Explore AMK and SkyVektor results on Windows, Linux, macOS and the web. Read exported snapshots on Android and iOS. |
+| [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) **(this repository)** | Monitor Agent activity on the web, Windows, Linux and macOS. Pair Android or iOS for live reports and individual reviews. |
 | [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit) | Connect agents to Jenkins, Jira, Confluence, GitHub Actions and SonarQube through MCP. |
 
 Studio reads local reports from AMK and SkyVektor. The optional AMK CLI supplies scoped data to the web panel. The mobile readers support offline files and temporary live sessions. DevOps Kit runs separately.
