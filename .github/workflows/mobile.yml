@@ -1,9 +1,9 @@
 name: Native mobile apps
 on:
   push:
-    paths: ['dashboard/mobile/**', 'dashboard/src/mobile.rs', '.github/workflows/mobile.yml']
+    paths: ['apps/android/**', 'apps/ios/**', 'contracts/**', 'crates/server/src/mobile.rs', '.github/workflows/mobile.yml']
   pull_request:
-    paths: ['dashboard/mobile/**', 'dashboard/src/mobile.rs', '.github/workflows/mobile.yml']
+    paths: ['apps/android/**', 'apps/ios/**', 'contracts/**', 'crates/server/src/mobile.rs', '.github/workflows/mobile.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,19 +23,19 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Validate mobile data and build the Android app
-        working-directory: dashboard/mobile/android
+        working-directory: apps/android
         run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: AMK-Android-debug
-          path: dashboard/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          path: apps/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
   ios:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 18
     defaults:
       run:
-        working-directory: dashboard/mobile/ios
+        working-directory: apps/ios
     steps:
       - uses: actions/checkout@v4
         with:

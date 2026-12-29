@@ -842,7 +842,7 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    document.title = pages[i][0] + " · Agent Memory Kit";
+    document.title = pages[i][0] + " · Agent Memory Studio";
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [i, dark]);
   const matches = pages
@@ -876,7 +876,7 @@ function App() {
             <span className="logo">
               <Layers size={24} />
             </span>
-            <b>Agent Memory Kit</b>
+            <b>Agent Memory Studio</b>
             <button
               className="mobile end"
               aria-label="Cerrar menú"

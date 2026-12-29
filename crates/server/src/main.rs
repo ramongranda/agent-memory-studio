@@ -7,8 +7,11 @@ use axum::{
     routing::get,
     Router,
 };
-use std::{process::Stdio, sync::Arc, time::Duration};
-use tokio::{net::TcpListener, process::Command, sync::Semaphore};
+use std::{
+    path::PathBuf,
+    sync::{Arc, OnceLock},
+};
+use tokio::{net::TcpListener, sync::Semaphore};
 
 async fn guard(
     State(host): State<String>,
@@ -32,7 +35,7 @@ async fn guard(
     Ok(res)
 }
 
-const INDEX: &str = include_str!("../dist/index.html");
+const INDEX: &str = include_str!("../../../apps/web/dist/index.html");
 
 fn portable_report(report: &Value) -> Value {
     let Some(clients) = report["clients"].as_object() else {
@@ -113,9 +116,31 @@ async fn main() {
 
 use serde_json::{json, Value};
 use std::{fs, path::Path};
-const BASE: &str = env!("CARGO_MANIFEST_DIR");
-fn root() -> &'static Path {
-    Path::new(BASE).parent().unwrap()
+struct Repositories {
+    amk: PathBuf,
+    sky: PathBuf,
+}
+fn repositories() -> &'static Repositories {
+    static REPOS: OnceLock<Repositories> = OnceLock::new();
+    REPOS.get_or_init(|| {
+        let path = |key: &str, name: &str| {
+            let path = std::env::var_os(key)
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+                .unwrap_or_else(|| {
+                    PathBuf::from(
+                        std::env::var_os("HOME").expect("Set HOME or both repository paths"),
+                    )
+                    .join("workspaces")
+                    .join(name)
+                });
+            path.canonicalize().unwrap_or(path)
+        };
+        Repositories {
+            amk: path("AMK_REPO", "agent-memory-kit"),
+            sky: path("SKYVEKTOR_REPO", "skyvektor"),
+        }
+    })
 }
 
 fn read(path: &Path) -> Option<String> {
@@ -129,18 +154,7 @@ async fn amk(args: &[&str]) -> Value {
     if std::env::args().any(|a| a == "--offline") {
         return Value::Null;
     }
-    let mut c = Command::new("amk");
-    c.arg("--repo")
-        .arg(root())
-        .args(args)
-        .stdin(Stdio::null())
-        .kill_on_drop(true);
-    if let Ok(Ok(out)) = tokio::time::timeout(Duration::from_secs(40), c.output()).await {
-        if out.status.success() {
-            return serde_json::from_slice(&out.stdout).unwrap_or_default();
-        }
-    }
-    Value::Null
+    amk_client::query(&repositories().amk, args).await
 }
 
 async fn patterns() -> Value {
@@ -151,10 +165,9 @@ async fn patterns() -> Value {
 }
 
 async fn overview(export: bool) -> Value {
-    let base = root();
-    let sky = base.parent().unwrap().join("skyvektor");
+    let Repositories { amk: base, sky } = repositories();
     let mut skills = Vec::new();
-    for dir in [base, &sky] {
+    for dir in [base, sky] {
         for entry in fs::read_dir(dir.join("skills"))
             .into_iter()
             .flatten()
@@ -176,16 +189,8 @@ async fn overview(export: bool) -> Value {
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs());
-    let runs: Vec<_> = read(&sky.join("target/matrix-scripted.jsonl"))
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| {
-        let r:Value=serde_json::from_str(line).ok()?;
-        if r["source"]!="scripted" || !matches!(r["arm"].as_str(),Some("A"|"B"|"C")){return None}
-        Some(json!({"arm":r["arm"],"ok":r["correct"].as_bool()?,"ms":r["duration_ns"].as_u64()? as f64/1e6,"checks":r["checks"].as_u64()?}))
-    })
-    .collect();
-
+    let runs =
+        sky_client::scripted(&read(&sky.join("target/matrix-scripted.jsonl")).unwrap_or_default());
     let (inv, pilot) = if export {
         (Value::Null, Value::Null)
     } else {

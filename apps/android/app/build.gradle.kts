@@ -19,7 +19,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    sourceSets["main"].assets.srcDir("../../sample")
+    sourceSets["main"].assets.srcDir("../../../contracts/mobile-v1")
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
@@ -35,5 +35,5 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
-    systemProperty("amk.sample", file("../../sample/example.json").absolutePath)
+    systemProperty("amk.sample", file("../../../contracts/mobile-v1/example.json").absolutePath)
 }

@@ -1,5 +1,5 @@
 //! Offline mobile contract. Never forward a raw dashboard snapshot.
-use super::{portable_report, read, root};
+use super::{portable_report, read, repositories};
 use serde_json::{json, Value};
 
 fn item(label: &str, detail: impl AsRef<str>, percent: Option<u64>) -> Value {
@@ -56,7 +56,9 @@ pub fn export(data: &Value) -> Value {
     }
     let mut memory = vec![];
     for n in [100, 1000, 10000] {
-        let p = root().join(format!("eval/reports/heldout-{n}.json"));
+        let p = repositories()
+            .amk
+            .join(format!("eval/reports/heldout-{n}.json"));
         if let Some(record) = read(&p).and_then(|s| serde_json::from_str::<Value>(&s).ok()) {
             if let (Some(p50), Some(p95)) = (record["p50_ms"].as_f64(), record["p95_ms"].as_f64()) {
                 memory.push(item(

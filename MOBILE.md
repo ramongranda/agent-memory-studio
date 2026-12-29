@@ -13,7 +13,7 @@ The readers keep the current report in memory. The original download and any tra
 
 ## Compatibility
 
-The [Rust exporter](src/mobile.rs) produces `amk.mobile.v1`. Both readers test against the [shared example](mobile/sample/example.json). Keep its section IDs and order stable within v1. For a breaking change, update both readers before switching the exporter.
+The [Rust exporter](crates/server/src/mobile.rs) produces `amk.mobile.v1`. Both readers test against the [shared example](contracts/mobile-v1/example.json). Keep its section IDs and order stable within v1. For a breaking change, update both readers before switching the exporter.
 
 - The JSON document is limited to 1 MiB. The root contains `schema`, `at` (Unix seconds) and `sections`.
 - Each section has an ID, title, source and up to 500 rows.
@@ -21,10 +21,10 @@ The [Rust exporter](src/mobile.rs) produces `amk.mobile.v1`. Both readers test a
 
 ## Build and verify
 
-Run each block from the dashboard directory. Android requires JDK 21, Gradle 8.11.1 and Android SDK 35.
+Run each block from the Studio repository root. Android requires JDK 21, Gradle 8.11.1 and Android SDK 35.
 
 ```sh
-cd mobile/android
+cd apps/android
 gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -32,7 +32,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 On macOS with Xcode, an iOS simulator runtime and XcodeGen installed, run the following.
 
 ```sh
-cd mobile/ios
+cd apps/ios
 swiftc Sources/Report.swift Tests/main.swift -o /tmp/amk-check-report
 /tmp/amk-check-report
 xcodegen generate
@@ -41,4 +41,4 @@ xcodebuild -project AMK.xcodeproj -scheme AMK -configuration Debug \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-Open the generated project in Xcode to select a simulator or configure development signing for a device. The [mobile workflow](../.github/workflows/mobile.yml) produces a debug APK and a simulator build for testing. Store distribution requires separate signing.
+Open the generated project in Xcode to select a simulator or configure development signing for a device. The [mobile workflow](.github/workflows/mobile.yml) produces a debug APK and a simulator build for testing. Store distribution requires separate signing.

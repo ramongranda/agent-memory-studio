@@ -1,12 +1,51 @@
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(
+  new URL("../apps/web/package.json", import.meta.url),
+)("playwright");
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-const server = spawn("target/debug/amk-dashboard", ["--offline"], {
-  env: { ...process.env, AMK_DASHBOARD_PORT: "0" },
+mkdirSync("target", { recursive: true });
+const tmp = mkdtempSync(resolve("target/integration-"));
+const amk = resolve(tmp, "memory");
+const sky = resolve(tmp, "orchestrator");
+mkdirSync(resolve(amk, "eval/reports"), { recursive: true });
+writeFileSync(
+  resolve(amk, "eval/reports/paired-latency.json"),
+  JSON.stringify({
+    paired_latency_ms: Array.from({ length: 300 }, (_, i) => ({
+      baseline: { total: 90 + (i % 11) },
+      current: { total: 65 + (i % 13) },
+    })),
+  }),
+);
+for (const [dir, skill] of [
+  [amk, "amk-test"],
+  [sky, "skyvektor-test"],
+]) {
+  const folder = resolve(dir, "skills", skill);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    resolve(folder, "SKILL.md"),
+    "---\ndescription: Test skill\n---\n",
+  );
+}
+const server = spawn("../../target/debug/amk-dashboard", ["--offline"], {
+  env: {
+    ...process.env,
+    AMK_DASHBOARD_PORT: "0",
+    AMK_REPO: amk,
+    SKYVEKTOR_REPO: sky,
+  },
 });
 let browser;
 try {
@@ -29,7 +68,9 @@ try {
     /AMK-movil\.json/,
   );
   const mobile = await mobileResponse.json();
-  const sample = JSON.parse(readFileSync("mobile/sample/example.json", "utf8"));
+  const sample = JSON.parse(
+    readFileSync("../../contracts/mobile-v1/example.json", "utf8"),
+  );
   assert.deepEqual(Object.keys(mobile).sort(), ["at", "schema", "sections"]);
   assert.equal(mobile.schema, "amk.mobile.v1");
   assert.equal(mobile.schema, sample.schema);
@@ -184,6 +225,10 @@ try {
   const portable = await p.evaluate(() =>
     JSON.parse(document.querySelector("meta[name=amk]").content),
   );
+  assert.deepEqual(
+    portable.skills.map((s) => s.name),
+    ["amk-test", "skyvektor-test"],
+  );
   assert.equal(portable.notes, null);
   assert.equal(portable.counts, null);
   assert.equal(portable.patterns, undefined);
@@ -193,5 +238,6 @@ try {
   );
 } finally {
   server.kill();
+  rmSync(tmp, { recursive: true, force: true });
   await browser?.close();
 }
