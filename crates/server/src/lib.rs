@@ -1,5 +1,38 @@
 pub mod live;
 mod mobile;
+pub async fn paired_report() -> Value {
+    let data = overview(true).await;
+    let live = live::snapshot(&data);
+    let mut report = mobile::export(&data);
+    let page = &mut report["sections"][4];
+    page["source"] = json!("Actividad registrada · Últimas 24 h y pruebas históricas");
+    let mut rows = Vec::new();
+    let checks = &live["sources"]["devops"]["checks"];
+    if !checks.is_null() {
+        rows.push(json!({"label":"DevOps · Último diagnóstico","detail":format!("{} correctas · {} errores · {} omitidas",checks["ok"],checks["error"],checks["skip"]),"percent":null}));
+    }
+    for task in live["tasks"].as_array().into_iter().flatten() {
+        let status = match task["status"].as_str() {
+            Some("running") => "En ejecución",
+            Some("done") => "Terminada",
+            Some("failed") => "Fallida",
+            _ => "Interrumpida",
+        };
+        rows.push(json!({"label":format!("{} · {}",task["agent"].as_str().unwrap_or_default(),task["kind"].as_str().unwrap_or_default()),"detail":format!("{status} · {} s",task["updated"].as_i64().unwrap_or_default()-task["started"].as_i64().unwrap_or_default()),"percent":null}));
+    }
+    rows.push(json!({"label":"Pruebas históricas","detail":"Última evaluación sintética por cliente","percent":null}));
+    rows.extend(
+        page["rows"]
+            .take()
+            .as_array()
+            .into_iter()
+            .flatten()
+            .cloned(),
+    );
+    page["rows"] = Value::Array(rows);
+    report
+}
+
 use axum::{
     extract::{Request, State},
     http::{header, StatusCode},

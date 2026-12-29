@@ -11,6 +11,10 @@ struct AMKApp: App {
 struct Dashboard: View {
     @State private var report: Report?
     @State private var selection: String? = "overview"
+    @Environment(\.scenePhase) private var phase
+    @State private var pair: Pairing?
+    @State private var connecting = false
+    @State private var status = ""
     @State private var importing = false
     @State private var example = true
     @State private var failed = false
@@ -25,7 +29,16 @@ struct Dashboard: View {
         Task { @MainActor in
             defer { busy = false }
             do {
+                if connecting && !sample {
+                    let config = try await Task.detached { try Pairing.read(file) }.value
+                    pair = config
+                    revision = UUID()
+                    status = "Conectando…"
+                    return
+                }
                 let fresh = try await Task.detached { try Report.read(file) }.value
+                pair = nil
+                status = ""
                 report = fresh
                 example = sample
                 revision = UUID()
@@ -52,7 +65,7 @@ struct Dashboard: View {
             .toolbar { importButton }
         } detail: {
             if let report, let page = report.sections.first(where: { $0.id == selection }) {
-                SectionView(page: page, date: Date(timeIntervalSince1970: Double(report.at)), example: example)
+                SectionView(page: page, date: Date(timeIntervalSince1970: Double(report.at)), example: example, status: status)
                     .id(revision.uuidString + page.id)
                     .toolbar { importButton }
             } else {
@@ -60,6 +73,29 @@ struct Dashboard: View {
             }
         }
         .task { if report == nil && !busy { sample() } }
+        .task(id: phase == .active ? revision : nil) {
+            guard phase == .active, let pair else { return }
+            let session = URLSession(configuration: .ephemeral, delegate: StudioTrust(pair.certificate), delegateQueue: nil)
+            defer { session.invalidateAndCancel() }
+            while !Task.isCancelled {
+                guard Date().timeIntervalSince1970 < Double(pair.expires) else {
+                    status = "Conexión caducada"
+                    self.pair = nil
+                    return
+                }
+                do {
+                    let fresh = try await pair.fetch(session)
+                    guard !Task.isCancelled else { return }
+                    report = fresh
+                    example = false
+                    status = "En directo"
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    status = "Sin conexión · Reintentando"
+                }
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url): load(url, sample: false)
@@ -68,12 +104,19 @@ struct Dashboard: View {
         }
         .alert("No se pudo leer el informe", isPresented: $failed) {
             Button("Cerrar", role: .cancel) {}
-        } message: { Text("Elige el archivo JSON generado con Para móvil en el panel de AMK.") }
+        } message: { Text("Elige el JSON de conexión o el informe de Studio según la opción seleccionada.") }
     }
 
     private var importButton: some View {
-        Button { importing = true } label: { Label("Importar", systemImage: "square.and.arrow.down") }
-            .disabled(busy)
+        HStack {
+            Button(pair == nil ? "Conectar" : "Desconectar") {
+                if pair == nil { connecting = true; importing = true }
+                else { pair = nil; revision = UUID(); status = "Desconectado" }
+            }
+            Button { connecting = false; importing = true } label: {
+                Label("Importar", systemImage: "square.and.arrow.down")
+            }
+        }.disabled(busy)
     }
 }
 
@@ -81,6 +124,7 @@ struct SectionView: View {
     let page: Report.Page
     let date: Date
     let example: Bool
+    let status: String
     @State private var query = ""
 
     var body: some View {
@@ -91,8 +135,8 @@ struct SectionView: View {
         let content = List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(example ? "Ejemplo" : "Informe importado").font(.headline).foregroundStyle(.tint)
-                    Text(date.formatted(date: .abbreviated, time: .shortened)).font(.subheadline)
+                    Text(status.isEmpty ? (example ? "Ejemplo" : "Informe importado") : ((example ? "Ejemplo · " : "") + status)).font(.headline).foregroundStyle(.tint)
+                    Text(date.formatted(date: .abbreviated, time: .standard)).font(.subheadline)
                     Text(page.source).foregroundStyle(.secondary)
                 }.padding(.vertical, 8)
             }
@@ -110,7 +154,7 @@ struct SectionView: View {
                 }
             }
             if page.id == "overview" {
-                Text("Solo lectura · Descarga Para móvil en el panel y abre el archivo JSON con Importar.")
+                Text("Solo lectura · Conectar abre un enlace temporal de Studio. Importar abre un informe guardado.")
                     .foregroundStyle(.secondary)
             }
         }.navigationTitle(page.title)

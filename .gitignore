@@ -3,3 +3,4 @@ target/
 playwright-report/
 dist/
 build/
+*.pair.json

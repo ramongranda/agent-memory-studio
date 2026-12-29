@@ -1,6 +1,12 @@
+mod pair;
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "pair") {
+        return pair::serve(&args[1..])
+            .await
+            .map_err(|e| std::io::Error::other(e.to_string()));
+    }
     if args.first().is_some_and(|s| s == "track") {
         std::process::exit(amk_dashboard::live::track(&args[1..])?);
     }

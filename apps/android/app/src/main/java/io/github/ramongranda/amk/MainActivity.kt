@@ -1,6 +1,10 @@
 package io.github.ramongranda.amk
 
 import android.net.Uri
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -43,6 +47,8 @@ class MainActivity : ComponentActivity() {
 }
 
 class Session : ViewModel() {
+    var pairing by mutableStateOf<Pairing?>(null)
+    var connection by mutableStateOf("")
     var report by mutableStateOf<Report?>(null)
     var example by mutableStateOf(true)
     var section by mutableIntStateOf(0)
@@ -58,22 +64,69 @@ fun Reader(state: Session = viewModel()) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val messages = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
-    fun load(uri: Uri?) {
+    fun load(uri: Uri?, pair: Boolean = false) {
         if (busy) return
         busy = true
         scope.launch {
             try {
+                if (pair && uri != null) {
+                    val session = withContext(Dispatchers.IO) {
+                        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                            val buffer = ByteArray(8193)
+                            var n = 0
+                            while (n < buffer.size) {
+                                val count = input.read(buffer, n, buffer.size - n)
+                                if (count <= 0) break
+                                n += count
+                            }
+                            Pairing(buffer.copyOf(n))
+                        }
+                    }
+                    state.pairing = session
+                    state.connection = "Conectando…"
+                    return@launch
+                }
                 val parsed = withContext(Dispatchers.IO) {
                     val stream = if (uri == null) context.assets.open("example.json")
                         else requireNotNull(context.contentResolver.openInputStream(uri))
                     stream.use(::readReport)
                 }
+                state.pairing = null
+                state.connection = ""
                 state.report = parsed
                 state.example = uri == null
                 state.navigate(0)
             } catch (e: Exception) {
-                messages.showSnackbar("No se pudo leer el informe. Elige un JSON móvil de AMK.")
+                messages.showSnackbar(if (pair) "Archivo de conexión no válido." else "No se pudo leer el informe. Elige un JSON móvil de AMK.")
             } finally { busy = false }
+        }
+    }
+    val pairPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) load(uri, true)
+    }
+    val session = state.pairing
+    LaunchedEffect(session) {
+        if (session == null) return@LaunchedEffect
+        (context as ComponentActivity).lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (state.pairing === session) {
+                if (System.currentTimeMillis() / 1000 >= session.expires) {
+                    state.connection = "Conexión caducada"
+                    state.pairing = null
+                    break
+                }
+                try {
+                    val fresh = withContext(Dispatchers.IO) { session.fetch() }
+                    ensureActive()
+                    if (state.pairing !== session) break
+                    state.report = fresh
+                    state.example = false
+                    state.connection = "En directo"
+                } catch (e: Exception) {
+                    ensureActive()
+                    state.connection = "Sin conexión · Reintentando"
+                }
+                delay(5000)
+            }
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -103,13 +156,17 @@ fun Reader(state: Session = viewModel()) {
                     Icon(Icons.Default.Menu, contentDescription = "Secciones")
                 }
             }, actions = {
+                TextButton(enabled = !busy, onClick = {
+                    if (state.pairing == null) pairPicker.launch(arrayOf("application/json","text/plain"))
+                    else { state.pairing = null; state.connection = "Desconectado" }
+                }) { Text(if (state.pairing == null) "Conectar" else "Desconectar") }
                 TextButton(enabled = !busy, onClick = { picker.launch(arrayOf("application/json","text/plain")) }) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Text("Importar")
                 }
             })
         }) { padding ->
-            if (page != null) key(state.section, report) {
+            if (page != null) key(state.section) {
                 val entries = page.rows.filter {
                     it.label.contains(state.query, true) || it.detail.contains(state.query, true)
                 }
@@ -117,8 +174,8 @@ fun Reader(state: Session = viewModel()) {
                     LazyColumn(Modifier.widthIn(max = 760.dp).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         item {
-                            val label = if (state.example) "Ejemplo" else "Informe importado"
-                            Text(label + " · " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                            val label = (if (state.example) "Ejemplo · " else "") + state.connection.ifEmpty { if (state.example) "Sin conexión" else "Informe importado" }
+                            Text(label + " · " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
                                 .format(Date(report.at * 1000)), style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary)
                             Text(page.title, style = MaterialTheme.typography.headlineLarge)
@@ -139,7 +196,7 @@ fun Reader(state: Session = viewModel()) {
                             }
                         }
                         if (state.section == 0) item {
-                            Text("Solo lectura · Para usar tus datos, descarga Para móvil en el panel y abre el archivo JSON con Importar.")
+                            Text("Solo lectura · Conectar abre un enlace temporal de Studio. Importar abre un informe guardado.")
                         }
                     }
                 }
