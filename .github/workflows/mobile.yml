@@ -31,7 +31,7 @@ jobs:
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
   ios:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 24
     defaults:
       run:
