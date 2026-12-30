@@ -223,7 +223,7 @@ impl Push {
         let mut baseline = true;
         loop {
             let now = time::OffsetDateTime::now_utc().unix_timestamp();
-            let data = amk_dashboard::live::snapshot(&Value::Null);
+            let data = crate::live::snapshot(&Value::Null);
             let mut changes = vec![];
             let mut current = HashSet::new();
             for row in data["alerts"].as_array().into_iter().flatten() {

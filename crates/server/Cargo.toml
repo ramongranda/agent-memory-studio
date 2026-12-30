@@ -21,3 +21,5 @@ serde = { version = "1", features = ["derive"] }
 ring = "0.17"
 reqwest = {version="0.12",default-features=false,features=["rustls-tls","http2","json"]}
 jsonwebtoken = "9"
+qrcode = {version="0.14",default-features=false}
+if-addrs = "0.14"

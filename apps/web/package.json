@@ -2,7 +2,7 @@
   "name": "dashboard",
   "version": "1.0.0",
   "scripts": {
-    "test": "node ../../tests/hooks.mjs && node ../../tests/pair.mjs && node ../../tests/browser.mjs",
+    "test": "node ../../tests/hooks.mjs && node ../../tests/pair.mjs && node ../../tests/qr.mjs && node ../../tests/browser.mjs",
     "build": "tsc --noEmit && vite build"
   },
   "type": "module",
@@ -17,7 +17,9 @@
   },
   "devDependencies": {
     "axe-core": "^4.14.1",
+    "jsqr": "^1.4.0",
     "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
     "prettier": "^3.10.3",
     "vite-plugin-singlefile": "^2.3.4"
   },

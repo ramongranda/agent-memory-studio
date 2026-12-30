@@ -18,6 +18,9 @@ struct Dashboard: View {
     @Environment(\.scenePhase) private var phase
     @State private var pair: Pairing?
     @State private var pending: Report.Review?
+    @State private var choosing = false
+    @State private var scanning = false
+    @State private var qrFailed = false
     @State private var connecting = false
     @State private var status = ""
     @State private var importing = false
@@ -122,6 +125,28 @@ struct Dashboard: View {
                 .interactiveDismissDisabled()
             }
         }
+        .confirmationDialog("Vincular con Studio", isPresented: $choosing, titleVisibility: .visible) {
+            Button("Escanear QR") { scanning = true }
+            Button("Usar archivo") { connecting = true; importing = true }
+            Button("Cancelar", role: .cancel) {}
+        } message: { Text("Escanea solo el código de tu propio panel.") }
+        .fullScreenCover(isPresented: $scanning) {
+            StudioScanner { text in
+                scanning = false
+                busy = true
+                Task { @MainActor in
+                    defer { busy = false }
+                    do {
+                        pair = try await Pairing.redeem(text)
+                        revision = UUID()
+                        status = "Conectando…"
+                    } catch { qrFailed = true }
+                }
+            }
+        }
+        .alert("No se pudo vincular", isPresented: $qrFailed) {
+            Button("Cerrar", role: .cancel) {}
+        } message: { Text("Comprueba la red y genera otro QR.") }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url): load(url, sample: false)
@@ -136,7 +161,7 @@ struct Dashboard: View {
     private var importButton: some View {
         HStack {
             Button(pair == nil ? "Conectar" : "Desconectar") {
-                if pair == nil { connecting = true; importing = true }
+                if pair == nil { choosing = true }
                 else { pair = nil; revision = UUID(); status = "Desconectado" }
             }
             Button { connecting = false; importing = true } label: {

@@ -4,6 +4,9 @@ mod graph;
 pub mod hooks;
 pub mod live;
 mod mobile;
+pub mod pair;
+mod push;
+mod qr;
 mod skills;
 pub async fn paired_report() -> Value {
     let data = overview(true).await;
@@ -165,6 +168,7 @@ pub async fn start(
         .route("/movil.json", get(page))
         .route("/informe.html", get(page))
         .with_state(Arc::new(Semaphore::new(2)))
+        .merge(qr::routes())
         .layer(middleware::from_fn_with_state(host.clone(), guard));
     Ok((
         format!("http://{host}/"),

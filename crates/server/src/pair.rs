@@ -1,4 +1,4 @@
-use amk_dashboard::paired_report;
+use crate::paired_report;
 use axum::{
     http::{header, HeaderMap, StatusCode},
     routing::{get, post},
@@ -16,7 +16,10 @@ use std::{
 };
 use subtle::ConstantTimeEq;
 
-pub async fn serve(args: &[String], review: bool) -> Result<(), Box<dyn std::error::Error>> {
+pub async fn serve(
+    args: &[String],
+    review: bool,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if review
         && (args.len() != 3
             || args[2].trim().is_empty()
@@ -37,6 +40,85 @@ pub async fn serve(args: &[String], review: bool) -> Result<(), Box<dyn std::err
     if !addr.ip().is_loopback() && !addr.ip().is_private() {
         return Err("Select a loopback or private IPv4 address".into());
     }
+
+    let Prepared {
+        listener,
+        tls,
+        app,
+        pair,
+        push,
+        deadline,
+        mut inbox,
+    } = prepare(addr, args.get(2).cloned()).await?;
+    let bound = listener.local_addr()?;
+    let mut options = std::fs::OpenOptions::new();
+    options.create_new(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options
+        .open(&args[1])?
+        .write_all(pair.to_string().as_bytes())?;
+    let server = axum_server::from_tcp_rustls(listener, tls)?.serve(app.into_make_service());
+    tokio::pin!(server);
+    println!("Studio HTTPS {bound} · {duration} s · Ctrl+C to revoke. Transfer the private pairing file and delete both copies.");
+    tokio::select! {
+        _=push.monitor()=>return Err("Push monitor unavailable".into()),
+        result=&mut server=>{result?;if review{return Err("Review stopped".into())}},
+        _=tokio::time::sleep_until(deadline)=>{if review{return Err("Review expired".into())}},
+        _=tokio::signal::ctrl_c()=>{if review{return Err("Review cancelled".into())}},
+        decision=inbox.recv(), if review=>{
+            // Keep the connection alive briefly to flush the response. Reject duplicate submissions.
+            let _=tokio::time::timeout(Duration::from_secs(1),&mut server).await;
+            if decision!=Some(true){return Err("Review rejected".into())}
+            println!("Approved");
+        }
+    }
+    Ok(())
+}
+pub(crate) fn authorized(headers: &HeaderMap, expected: &str) -> bool {
+    let auth = headers
+        .get(header::AUTHORIZATION)
+        .map(|h| h.as_bytes())
+        .unwrap_or_default();
+    bool::from(auth.ct_eq(expected.as_bytes()))
+}
+
+fn review_report() -> serde_json::Value {
+    use serde_json::json;
+    let pages = [
+        "overview",
+        "memory",
+        "skills",
+        "learning",
+        "agents",
+        "sky",
+        "eval",
+        "governance",
+    ]
+    .into_iter()
+    .map(|id| json!({"id":id,"title":"Revisión","source":"Sesión de decisión de Studio","rows":[]}))
+    .collect::<Vec<_>>();
+    json!({"schema":"amk.mobile.v1","at":time::OffsetDateTime::now_utc().unix_timestamp(),"sections":pages})
+}
+
+pub(crate) struct Prepared {
+    pub listener: TcpListener,
+    pub tls: RustlsConfig,
+    pub app: Router,
+    pub pair: serde_json::Value,
+    pub push: crate::push::Push,
+    pub deadline: tokio::time::Instant,
+    inbox: tokio::sync::mpsc::Receiver<bool>,
+}
+pub(crate) async fn prepare(
+    addr: SocketAddrV4,
+    subject: Option<String>,
+) -> Result<Prepared, Box<dyn std::error::Error + Send + Sync>> {
+    let review = subject.is_some();
+    let duration = if review { 300 } else { 3600 };
     let listener = TcpListener::bind(addr)?;
     listener.set_nonblocking(true)?;
     let bound = listener.local_addr()?;
@@ -57,20 +139,10 @@ pub async fn serve(args: &[String], review: bool) -> Result<(), Box<dyn std::err
     };
     let pair = serde_json::json!({"schema":"agent.pair.v1","push":push.channels(),"review":review,"host":bound.ip().to_string(),"port":bound.port(),
         "certificate":STANDARD.encode(cert.der()),"token":token,"expires":params.not_after.unix_timestamp()});
-    let mut options = std::fs::OpenOptions::new();
-    options.create_new(true).write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    options
-        .open(&args[1])?
-        .write_all(pair.to_string().as_bytes())?;
     let expected = format!("Bearer {token}");
-    let (answer, mut inbox) = tokio::sync::mpsc::channel::<bool>(1);
+    let (answer, inbox) = tokio::sync::mpsc::channel::<bool>(1);
     let answered = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let subject = args.get(2).cloned();
+
     let mut nonce = [0u8; 16];
     getrandom::fill(&mut nonce).map_err(|_| "OS random source unavailable")?;
     let id = URL_SAFE_NO_PAD.encode(nonce);
@@ -158,45 +230,13 @@ pub async fn serve(args: &[String], review: bool) -> Result<(), Box<dyn std::err
             .layer(axum::extract::DefaultBodyLimit::max(8192)),
         )
     };
-    let server = axum_server::from_tcp_rustls(listener, tls)?.serve(app.into_make_service());
-    tokio::pin!(server);
-    println!("Studio HTTPS {bound} · {duration} s · Ctrl+C to revoke. Transfer the private pairing file and delete both copies.");
-    tokio::select! {
-        _=push.monitor()=>return Err("Push monitor unavailable".into()),
-        result=&mut server=>{result?;if review{return Err("Review stopped".into())}},
-        _=tokio::time::sleep_until(deadline)=>{if review{return Err("Review expired".into())}},
-        _=tokio::signal::ctrl_c()=>{if review{return Err("Review cancelled".into())}},
-        decision=inbox.recv(), if review=>{
-            // Keep the connection alive briefly to flush the response. Reject duplicate submissions.
-            let _=tokio::time::timeout(Duration::from_secs(1),&mut server).await;
-            if decision!=Some(true){return Err("Review rejected".into())}
-            println!("Approved");
-        }
-    }
-    Ok(())
-}
-fn authorized(headers: &HeaderMap, expected: &str) -> bool {
-    let auth = headers
-        .get(header::AUTHORIZATION)
-        .map(|h| h.as_bytes())
-        .unwrap_or_default();
-    bool::from(auth.ct_eq(expected.as_bytes()))
-}
-
-fn review_report() -> serde_json::Value {
-    use serde_json::json;
-    let pages = [
-        "overview",
-        "memory",
-        "skills",
-        "learning",
-        "agents",
-        "sky",
-        "eval",
-        "governance",
-    ]
-    .into_iter()
-    .map(|id| json!({"id":id,"title":"Revisión","source":"Sesión de decisión de Studio","rows":[]}))
-    .collect::<Vec<_>>();
-    json!({"schema":"amk.mobile.v1","at":time::OffsetDateTime::now_utc().unix_timestamp(),"sections":pages})
+    Ok(Prepared {
+        listener,
+        tls,
+        app,
+        pair,
+        push,
+        deadline,
+        inbox,
+    })
 }

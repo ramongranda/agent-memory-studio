@@ -92,8 +92,18 @@ Checks are aggregated into ok, error and skip counts. Names and diagnostic detai
 
 ## Pair an Android or iOS reader
 
+### Scan a QR code
+
+1. On a trusted private network, open the live web or desktop panel and choose **Vincular móvil**. Select the workstation address reachable from the phone and press **Generar QR**. Loopback is for local tests only.
+2. On the phone, choose **Conectar → Escanear QR** and allow camera access. Scan only your own panel. Keep the code out of recordings, chat and shared screens. Anyone who sees it and can reach the listener can claim it first.
+3. Check **Invitación canjeada**. Close the dialog to keep reading. Reopen **Vincular móvil** to cancel a pending invitation or **Revocar acceso** to stop the session. If the wrong device claims it or the response is lost, revoke and generate a new code.
+
+The panel opens one temporary HTTPS listener on the selected interface and a dynamic port. The QR carries an agent.qr.v1 invitation with the certificate and a single-use ticket valid for two minutes. The app checks the certificate and exchanges the ticket via POST /v1/claim for a separate read credential. No pairing file is created. The session ends one hour after generation at the latest, or when the panel server stops. Closing a browser tab can leave that server running. Reviews always require a separate file.
+
+### Connect with a file
+
 1. On a trusted private network choose the computer's private IPv4 address and an unused port. Replace the example address with your own. Create the file in a private folder outside any repository.
-2. Keep the command running. Transfer the generated JSON privately to your device and select **Conectar**. Only open a file from the computer you intend to pair with.
+2. Keep the command running. Transfer the generated JSON privately to your device and select **Conectar → Usar archivo**. Only open a file from the computer you intend to pair with.
 3. Delete both copies after pairing. Anyone with the file and network access can use its capability until expiry. Close the command with Ctrl+C to revoke access on every device. **Desconectar** stops the local reader and requests removal of its active remote subscription.
 
 ```sh
@@ -112,7 +122,7 @@ Use a separate session for one short, non-sensitive request. The subject appears
 amk-dashboard review 192.168.1.20:4700 "$HOME/review.pair.json" "Review the Studio test plan for revision abc123"
 ```
 
-Open the file with **Conectar**. Confirm approval or rejection. The first valid decision wins. The session expires after five minutes. It exposes the review subject without the normal dashboard data. The command exits successfully only after an affirmative decision. Rejection, timeout and cancellation fail closed. Studio does not run a remote command, identify the human holding the file, approve a GitHub pull request or override any repository permission. Check the original terminal if delivery is uncertain.
+Open the file with **Conectar → Usar archivo**. Confirm approval or rejection. The first valid decision wins. The session expires after five minutes. It exposes the review subject without the normal dashboard data. The command exits successfully only after an affirmative decision. Rejection, timeout and cancellation fail closed. Studio does not run a remote command, identify the human holding the file, approve a GitHub pull request or override any repository permission. Check the original terminal if delivery is uncertain.
 
 ## Explore memory and skills
 

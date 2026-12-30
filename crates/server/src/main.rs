@@ -1,5 +1,3 @@
-mod pair;
-mod push;
 fn main() -> std::io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|s| s == "hooks") {
@@ -14,7 +12,7 @@ fn main() -> std::io::Result<()> {
 }
 async fn run(args: Vec<String>) -> std::io::Result<()> {
     if args.first().is_some_and(|s| s == "pair" || s == "review") {
-        return pair::serve(&args[1..], args[0] == "review")
+        return amk_dashboard::pair::serve(&args[1..], args[0] == "review")
             .await
             .map_err(|e| std::io::Error::other(e.to_string()));
     }

@@ -67,23 +67,15 @@ fun Reader(state: Session = viewModel()) {
     var showAlerts by remember { mutableStateOf(false) }
     if (showAlerts) AlertSettings(alerts,state.pairing) { showAlerts = false }
     var busy by remember { mutableStateOf(false) }
-    fun load(uri: Uri?, pair: Boolean = false) {
+    fun load(uri: Uri?, pair: Boolean = false, qr: String? = null) {
         if (busy) return
         busy = true
         scope.launch {
             try {
-                if (pair && uri != null) {
+                if (pair) {
                     val session = withContext(Dispatchers.IO) {
-                        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-                            val buffer = ByteArray(8193)
-                            var n = 0
-                            while (n < buffer.size) {
-                                val count = input.read(buffer, n, buffer.size - n)
-                                if (count <= 0) break
-                                n += count
-                            }
-                            Pairing(buffer.copyOf(n))
-                        }
+                        if (qr != null) Pairing.redeem(qr)
+                        else requireNotNull(context.contentResolver.openInputStream(requireNotNull(uri))).use { Pairing.read(it) }
                     }
                     Background.stop(context)
                     state.pairing = session
@@ -102,13 +94,38 @@ fun Reader(state: Session = viewModel()) {
                 state.example = uri == null
                 state.navigate(0)
             } catch (e: Exception) {
-                messages.showSnackbar(if (pair) "Archivo de conexión no válido." else "No se pudo leer el informe. Elige un JSON móvil de AMK.")
+                messages.showSnackbar(if (qr != null) "No se pudo vincular. Comprueba la red y genera otro QR." else if (pair) "Archivo de conexión no válido." else "No se pudo leer el informe. Elige un JSON móvil de AMK.")
             } finally { busy = false }
         }
     }
     val pairPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) load(uri, true)
     }
+    var choosing by remember { mutableStateOf(false) }
+    val scanner = rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
+        result.contents?.let { load(null, true, it) }
+    }
+    if (choosing) AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text("Vincular con Studio") },
+        text = {
+            Column {
+                Text("Escanea solo el código de tu propio panel.")
+                Button(onClick = {
+                    choosing = false
+                    scanner.launch(com.journeyapps.barcodescanner.ScanOptions()
+                        .setDesiredBarcodeFormats("QR_CODE").setBeepEnabled(false)
+                        .setBarcodeImageEnabled(false).setOrientationLocked(false)
+                        .setPrompt("Escanea el QR de Studio"))
+                }) { Text("Escanear QR") }
+                TextButton(onClick = {
+                    choosing = false
+                    pairPicker.launch(arrayOf("application/json","text/plain"))
+                }) { Text("Usar archivo") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { choosing = false }) { Text("Cancelar") } }
+    )
     val session = state.pairing
     LaunchedEffect(session) {
         if (session == null) return@LaunchedEffect
@@ -204,7 +221,7 @@ fun Reader(state: Session = viewModel()) {
                 }
             }, actions = {
                 TextButton(enabled = !busy, onClick = {
-                    if (state.pairing == null) pairPicker.launch(arrayOf("application/json","text/plain"))
+                    if (state.pairing == null) choosing = true
                     else { Background.stop(context); state.pairing = null; state.connection = "Desconectado" }
                 }) { Text(if (state.pairing == null) "Conectar" else "Desconectar") }
                 TextButton(enabled = !busy, onClick = { picker.launch(arrayOf("application/json","text/plain")) }) {

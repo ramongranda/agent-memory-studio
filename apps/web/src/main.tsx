@@ -1,3 +1,4 @@
+import { PairMobile } from "./PairMobile";
 import { Notifications, type Incident } from "./Notifications";
 import {
   createContext,
@@ -1436,7 +1437,8 @@ function App() {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (!document.querySelector(".notices[open]")) search();
+        if (!document.querySelector(".notices[open], .pair-dialog[open]"))
+          search();
       }
       if (e.key === "Escape") {
         toggle(false);
@@ -1619,6 +1621,7 @@ function App() {
               </div>
               {!portable && (
                 <div className="exports">
+                  <PairMobile />
                   <a
                     className="jump"
                     href="/movil.json"

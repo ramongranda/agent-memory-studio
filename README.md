@@ -45,7 +45,7 @@ Open the printed loopback address. Stop the process with Ctrl+C. To use a persis
 
 ## Mobile apps
 
-Use **Conectar** for a [temporary live connection](LIVE.md). Choose **Para móvil** to download a snapshot for Android or iOS. See the [mobile guide](MOBILE.md) for import, privacy, compatibility and build instructions.
+Choose **Vincular móvil → Generar QR** in the live panel and **Conectar → Escanear QR** on your phone for a [temporary live connection](LIVE.md#scan-a-qr-code). Choose **Para móvil** to download a snapshot for Android or iOS. See the [mobile guide](MOBILE.md) for import, privacy, compatibility and build instructions.
 
 The native clients use [Jetpack Compose](https://github.com/androidx/androidx) on Android and SwiftUI on iOS. The iOS project is generated with [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 

@@ -5,6 +5,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReportTest {
+    @Test fun qrAddresses() {
+        listOf("127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.1.2").forEach {
+            assertTrue(Pairing.localHost(it))
+        }
+        listOf("0.0.0.0", "10.1.02.3", "10.1.2.256", "172.32.0.1", "8.8.8.8", "localhost").forEach {
+            assertFalse(Pairing.localHost(it))
+        }
+    }
+
     private val source = File(System.getProperty("amk.sample")!!).readText()
 
     @Test fun exportedCatalog() {

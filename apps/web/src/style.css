@@ -1083,3 +1083,26 @@ dialog > .row:first-child {
 .alert-settings select {
   max-width: 100%;
 }
+.pair-dialog[open] {
+  display: grid;
+  gap: var(--s3);
+  width: min(35rem, 94%);
+}
+.pair-dialog > .row:first-child {
+  margin: 0;
+}
+.pair-dialog label {
+  display: grid;
+  gap: var(--s1);
+}
+.pair-code {
+  display: block;
+  width: min(100%, 26rem);
+  margin-inline: auto;
+  aspect-ratio: 1;
+}
+@media (max-width: 38rem) {
+  .pair-button {
+    grid-column: 1 / -1;
+  }
+}
