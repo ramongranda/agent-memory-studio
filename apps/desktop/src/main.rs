@@ -1,4 +1,5 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
+mod alerts;
 
 use tao::{
     dpi::LogicalSize,
@@ -19,6 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build(&events)?;
 
     let origin = url.clone();
+    let ipc_origin = url.clone();
     let mut builder = WebViewBuilder::new()
         .with_incognito(true)
         .with_url(&url)
@@ -31,7 +33,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
         });
 
-    if std::env::args().any(|arg| arg == "--smoke-test") {
+    let smoke = std::env::args().any(|arg| arg == "--smoke-test");
+    if smoke {
         std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_secs(60));
             std::process::exit(2);
@@ -39,16 +42,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         builder = builder
             .with_initialization_script(
                 r#"setInterval(() => {
-                    if (document.querySelector('.metric') && document.querySelectorAll('nav a').length === 8)
+                    if (document.querySelector('.metric') && document.querySelectorAll('nav a').length === 8 && document.querySelector('.alert-settings') && typeof window.studioAlerts === 'string')
                         window.ipc.postMessage('ready');
                 }, 200);"#,
-            )
-            .with_ipc_handler(|request| {
+            );
+    }
+    let initial = if smoke {
+        "window.studioAlerts='';".to_owned()
+    } else {
+        alerts::init()
+    };
+    builder = builder
+        .with_initialization_script(&initial)
+        .with_ipc_handler(move |request| {
+            if !request.uri().to_string().starts_with(&ipc_origin) {
+                return;
+            }
+            if smoke {
                 if request.body() == "ready" {
                     std::process::exit(0);
                 }
-            });
-    }
+            } else {
+                alerts::handle(request.body());
+            }
+        });
     #[cfg(any(windows, target_os = "macos"))]
     let webview = builder.build(&window)?;
     #[cfg(target_os = "linux")]

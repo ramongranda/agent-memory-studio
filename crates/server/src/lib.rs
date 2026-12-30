@@ -9,6 +9,7 @@ pub async fn paired_report() -> Value {
     let data = overview(true).await;
     let live = live::snapshot(&data);
     let mut report = mobile::export(&data);
+    report["alerts"] = live["alerts"].clone();
     let page = &mut report["sections"][4];
     page["source"] = json!("Actividad registrada · Últimas 24 h y pruebas históricas");
     let mut rows = Vec::new();

@@ -7,6 +7,7 @@ A local [React](https://github.com/facebook/react) and [TypeScript](https://gith
 Connect [Codex, GitHub Copilot CLI, Claude Code or OpenCode](LIVE.md#automatic-turns) to see local turns in **Agentes** without wrapping each command.
 See [agent diagnostics](LIVE.md#agent-diagnostics) to check detection, configuration, Codex permissions and recent activity.
 Use the [notification center](LIVE.md#notification-center) for failed tasks, missing signals and possible memory conflicts.
+Set [quiet hours and local notification priority](LIVE.md#delivery-and-history) on desktop or in the [mobile readers](MOBILE.md#local-notifications).
 
 ## Agent ecosystem
 

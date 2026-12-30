@@ -60,6 +60,16 @@ try {
   assert(!response.body.includes("process.exit"));
   const report = JSON.parse(response.body);
   assert.equal(report.schema, "amk.mobile.v1");
+  assert.deepEqual(report.alerts, [
+    {
+      agent: "local",
+      kind: "test",
+      status: "failed",
+      updated: report.alerts[0].updated,
+      count: 1,
+    },
+  ]);
+  assert(Number.isSafeInteger(report.alerts[0].updated));
   assert(
     report.sections[4].rows.some(
       (r) => r.label === "local · test" && r.detail.startsWith("Fallida"),

@@ -208,7 +208,9 @@ try {
   assert.equal(pages.length, 8);
   const notices = p.getByRole("dialog", { name: "Notificaciones" });
   await p.getByRole("button", { name: "Notificaciones · 2 sin leer" }).click();
-  await notices.getByText("Claude Code sin señal").waitFor();
+  await notices
+    .getByRole("heading", { name: "Claude Code sin señal" })
+    .waitFor();
   assert.deepEqual(
     await p.evaluate(async () =>
       (
@@ -223,10 +225,14 @@ try {
     [],
   );
   await notices.getByText(/2 casos/).waitFor();
-  await notices.getByText("Fallo · Sincronización de memoria").waitFor();
+  await notices
+    .getByRole("heading", { name: "Fallo · Sincronización de memoria" })
+    .waitFor();
   await notices.getByText("Marcar como leída", { exact: true }).first().click();
   await notices.getByText("Marcar como no leída", { exact: true }).click();
   await notices.getByText("Marcar todas como leídas").click();
+  await notices.getByText("Preferencias de avisos").click();
+  await notices.getByLabel("Desde").selectOption("21");
   await p.keyboard.press("Escape");
   await p
     .getByRole("button", { name: "Notificaciones · 0 sin leer" })
@@ -250,8 +256,12 @@ try {
   });
   await p.goto(url + "#memoria");
   await p.reload();
-  await p.getByRole("button", { name: "Notificaciones · 3 sin leer" }).click();
-  await notices.getByText("Posible conflicto de memoria").waitFor();
+  await p.getByRole("button", { name: "Notificaciones · 1 sin leer" }).click();
+  await notices
+    .getByRole("heading", { name: "Posible conflicto de memoria" })
+    .waitFor();
+  assert.equal(await notices.getByLabel("Desde").inputValue(), "21");
+  await notices.getByText("Historial local · 3").waitFor();
   await p.setViewportSize({ width: 320, height: 700 });
   assert(await notices.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await notices.screenshot({ path: "target/screens/notifications.png" });
@@ -391,8 +401,63 @@ try {
   await p.locator("dialog input").fill("SkyVektor");
   await p.locator('dialog a[href="#skyvektor"]').click();
   await p.getByRole("heading", { level: 1, name: "SkyVektor" }).waitFor();
-  if (await p.locator("select").count())
-    await p.locator("select").selectOption("C");
+  if (await p.locator("main select").count())
+    await p.locator("main select").selectOption("C");
+  // Simulate the Wry host without sending actual OS notifications.
+  const native = await browser.newPage();
+  await native.addInitScript(() => {
+    window.studioAlerts = JSON.stringify({
+      preferences: { mode: "failures", start: 0, end: 0 },
+      read: [],
+      history: [],
+    });
+    window.hostEvents = [];
+    window.ipc = { postMessage: (s) => window.hostEvents.push(s) };
+  });
+  let incident = 0;
+  await native.route("**/api/v1/live", async (route) => {
+    const json = {
+      ...live,
+      alerts:
+        incident === 0
+          ? []
+          : [
+              {
+                ...live.alerts[0],
+                status: incident === 1 ? "interrupted" : "failed",
+              },
+            ],
+    };
+    await route.fulfill({ json });
+  });
+  await native.goto(url);
+  await native.waitForSelector(".metric");
+  await native.getByRole("button", { name: /Notificaciones/ }).click();
+  await native.getByText("Sin avisos en los datos disponibles.").waitFor();
+  incident = 1;
+  await native
+    .getByRole("heading", { name: /Seguimiento interrumpido/ })
+    .waitFor();
+  assert.equal(
+    await native.evaluate(
+      () => window.hostEvents.filter((e) => e.startsWith("alert:")).length,
+    ),
+    0,
+  );
+  incident = 2;
+  await native.waitForFunction(() =>
+    window.hostEvents.includes("alert:failure"),
+  );
+  await native.getByText("Historial local · 2").click();
+  await native.getByText("Borrar historial").click();
+  await native.getByText("Historial local · 0").waitFor();
+  assert.equal(
+    await native.evaluate(
+      () => window.hostEvents.filter((e) => e.startsWith("alert:")).length,
+    ),
+    1,
+  );
+  await native.close();
   const file = resolve("target/screens/offline.html");
   const response = await fetch(url + "informe.html");
   assert.ok(response.ok);

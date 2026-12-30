@@ -1072,3 +1072,14 @@ dialog > .row:first-child {
 .notices > .entry:last-child {
   margin-top: var(--s4);
 }
+.alert-settings label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-block: var(--s2);
+}
+.alert-settings select {
+  max-width: 100%;
+}

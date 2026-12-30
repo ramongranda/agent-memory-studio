@@ -1,3 +1,11 @@
+import {
+  loadAlerts,
+  saveAlerts,
+  permission,
+  deliver,
+  permitted,
+  type Preferences,
+} from "./alertPolicy";
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -44,6 +52,8 @@ function notices({
           : "Seguimiento interrumpido";
       const client = clients[agent] ?? "Local";
       return {
+        at: updated,
+        failed: status === "failed",
         id: [agent, kind, status, updated].join("-"),
         title: silent ? client + " sin señal" : message + " · " + kinds[kind],
         detail: [
@@ -68,7 +78,9 @@ function notices({
   );
   if (conflicts?.indices.length && memoryAt)
     rows.unshift({
-      id: "memory-" + conflicts.indices.join("-"),
+      at: memoryAt,
+      failed: false,
+      id: "memory-" + conflicts.indices.length,
       title: "Posible conflicto de memoria",
       detail:
         conflicts.indices.length +
@@ -87,15 +99,63 @@ function notices({
 
 export function Notifications(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [read, setRead] = useState<string[]>([]);
+  const [initial] = useState(loadAlerts);
+  const [read, setRead] = useState(initial.read);
+  const [preferences, configure] = useState(initial.preferences);
+  const [history, archive] = useState(initial.history);
+  const [problem, setProblem] = useState("");
+  const previous = useRef<Set<string> | null>(null);
   const rows = notices(props);
   const ids = rows.map((row) => row.id);
   const unread = ids.filter((id) => !read.includes(id)).length;
   const key = JSON.stringify(ids);
+  const ready = !!props.incidents && !!props.memoryAt && !props.stale;
   useEffect(() => {
-    const current: string[] = JSON.parse(key);
-    setRead((previous) => previous.filter((id) => current.includes(id)));
-  }, [key]);
+    try {
+      saveAlerts({ preferences, history, read });
+    } catch {
+      setProblem("No se pudieron guardar los avisos en este dispositivo.");
+    }
+  }, [preferences, history, read]);
+  useEffect(() => {
+    if (!ready) return;
+    const last = previous.current;
+    previous.current = new Set(ids);
+    const fresh = rows.filter(
+      (row) =>
+        !last?.has(row.id) && !history.some((item) => item.id === row.id),
+    );
+    setRead((old) => old.filter((id) => ids.includes(id)));
+    if (!fresh.length) return;
+    archive((old) =>
+      [...fresh.map(({ id, title, at }) => ({ id, title, at })), ...old]
+        .sort((a, b) => b.at - a.at)
+        .slice(0, 100),
+    );
+    if (!last) return;
+    const failed = fresh.some((row) => row.failed);
+    if (permitted(preferences, new Date().getHours(), failed)) {
+      try {
+        deliver(failed);
+      } catch {
+        setProblem("Comprueba los permisos de notificaciones del sistema.");
+      }
+    }
+  }, [key, ready]);
+  async function choose(mode: Preferences["mode"]) {
+    setProblem("");
+    if (mode !== "off") {
+      let allowed = false;
+      try {
+        allowed = await permission();
+      } catch {}
+      if (!allowed) {
+        setProblem("Permiso no disponible. Revisa los ajustes del navegador.");
+        mode = "off";
+      }
+    }
+    configure((old) => ({ ...old, mode }));
+  }
   useEffect(() => {
     const close = () => dialog.current?.close();
     addEventListener("hashchange", close);
@@ -133,6 +193,57 @@ export function Notifications(props: Props) {
             </button>
           )}
         </div>
+        <details className="entry alert-settings">
+          <summary>Preferencias de avisos</summary>
+          <label>
+            Prioridad
+            <select
+              value={preferences.mode}
+              onChange={(e) => choose(e.target.value as Preferences["mode"])}
+            >
+              <option value="off">Desactivados</option>
+              <option value="failures">Solo fallos</option>
+              <option value="all">Todos los avisos</option>
+            </select>
+          </label>
+          <p>
+            Silencio en horario local. Elige la misma hora para desactivarlo.
+          </p>
+          {(["start", "end"] as const).map((field) => (
+            <label key={field}>
+              {field === "start" ? "Desde" : "Hasta"}
+              <select
+                value={preferences[field]}
+                onChange={(e) =>
+                  configure({ ...preferences, [field]: Number(e.target.value) })
+                }
+              >
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <option key={hour} value={hour}>
+                    {String(hour).padStart(2, "0")}:00
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <small>
+            Los avisos del sistema requieren que el panel esté abierto.
+          </small>
+        </details>
+        {problem && <p role="alert">{problem}</p>}
+        <details className="entry">
+          <summary>Historial local · {history.length}</summary>
+          {history.length > 0 && (
+            <button className="jump" onClick={() => archive([])}>
+              Borrar historial
+            </button>
+          )}
+          {history.map((item) => (
+            <p className="entry" key={item.id}>
+              {item.title} · {props.date(item.at)}
+            </p>
+          ))}
+        </details>
         {props.stale ? (
           <p role="alert">
             Sin conexión. La actividad puede estar desactualizada.
@@ -190,7 +301,7 @@ export function Notifications(props: Props) {
               props.total +
               " notas comprobadas · " +
               props.date(props.memoryAt!)}{" "}
-          Las lecturas se conservan hasta recargar el panel.
+          Se conservan hasta 100 avisos en este dispositivo.
         </p>
       </dialog>
     </>

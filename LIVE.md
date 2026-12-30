@@ -2,14 +2,21 @@
 
 ## Notification center
 
-The bell in the local web and desktop header opens **Notificaciones**. The unread count follows you across sections until you reload or close the panel. Mark individual groups or all groups as read. Following an alert opens **Agentes** or **Memoria** and marks it as read. There are no system push notifications, remote deliveries or automatic retries.
+The bell in the local web and desktop header opens **Notificaciones**. Read flags follow you across sections and reloads. Mark individual groups or all groups as read. Following an alert opens **Agentes** or **Memoria** and marks it as read. Delivery stays on the device.
 
 - The shared live poll groups task failures and interrupted manual trackers by client, task kind and status over the last 24 hours. Each group shows the latest time and occurrence count. A newer event marks the group unread again. The server calculates `agent.live.v1.alerts` before limiting visible history to 32 tasks. Past failures remain visible until they expire.
 - A silent automatic turn raises a warning after two minutes without events when that client has no running turn and its latest signal is silent. New activity or a terminal event clears the warning. A disconnected panel identifies stale activity.
 - For an existing memory sync command, use `amk-dashboard track local memory-sync -- COMMAND [ARGS]` in place of running it directly. The wrapper runs that command once. A failed exit is reported as a memory sync failure. Choose `sync` for unrelated transfers. Studio cannot observe unregistered external sync jobs.
 - Loading or refreshing the overview checks the AMK inventory within the existing graph limits. With `STUDIO_VAULT` configured, the panel flags Markdown filenames containing `.sync-conflict-` and ordered Git merge markers. **Memoria** labels affected notes. These are review candidates, including possible examples in code blocks. Compare both versions in your sync tool before making edits. Studio never modifies the vault. Check the scanned count for incomplete coverage.
 
-Only scoped note indices and a scanned count are added to the overview. Portable reports exclude those details. Mobile pairing retains the existing task summary without the notification center or read state.
+Only scoped note indices and a scanned count are added to the overview. Portable reports exclude those details. Paired readers receive grouped task alerts and use their own [mobile settings](MOBILE.md#local-notifications).
+
+### Delivery and history
+
+Open **Preferencias de avisos** inside the bell. Delivery is opt-in. Choose **Solo fallos** for explicit failures or **Todos los avisos** to include missing signals, interruptions and possible memory conflicts. Quiet hours use whole hours on the local clock and default to 22:00–07:00. Equal hours disable silence. The first snapshot establishes a baseline. Each later update can trigger one generic banner, subject to system permission. Muted events stay in the history and are not replayed later. The local panel must remain open.
+
+**Historial local** retains up to 100 observed entries, including resolved events. Entries contain a generated title, event key and timestamp. **Borrar historial** clears the archive. Current alerts are independent and may be archived again after reloading. The web client stores settings, read flags and history in browser storage for its origin, including the port. The native desktop app uses `desktop-alerts.json` in the Studio state directory, independent of the window's temporary port. The desktop bridge accepts only fixed notification categories for display via [notify-rust](https://github.com/hoodie/notify-rust). Web and desktop settings are independent. If both are open, enable delivery in only one to avoid duplicate banners.
+
 
 ## Agent diagnostics
 

@@ -11,3 +11,5 @@ amk-dashboard = { path = "../../crates/server" }
 tokio = { version = "1", features = ["rt-multi-thread"] }
 tao = "0.38"
 wry = "0.58"
+notify-rust = "4.19.1"
+serde_json = "1"
