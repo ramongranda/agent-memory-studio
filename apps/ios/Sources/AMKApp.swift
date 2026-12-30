@@ -10,6 +10,8 @@ struct AMKApp: App {
 
 struct Dashboard: View {
     @State private var report: Report?
+    @StateObject private var alerts = AlertStore()
+    @State private var showingAlerts = false
     @State private var selection: String? = "overview"
     @Environment(\.scenePhase) private var phase
     @State private var pair: Pairing?
@@ -60,6 +62,7 @@ struct Dashboard: View {
                         NavigationLink(value: page.id) { Label(page.title, systemImage: icons[index]) }
                     }
                 }
+                Button { showingAlerts = true } label: { Label("Notificaciones", systemImage: "bell") }
                 Button("Ver ejemplo", action: sample).disabled(busy)
             }
             .navigationTitle("AMK")
@@ -78,6 +81,7 @@ struct Dashboard: View {
             guard phase == .active, let pair else { return }
             let session = URLSession(configuration: .ephemeral, delegate: StudioTrust(pair.certificate), delegateQueue: nil)
             defer { session.invalidateAndCancel() }
+            var initial = true
             while !Task.isCancelled {
                 guard Date().timeIntervalSince1970 < Double(pair.expires) else {
                     status = "Conexión caducada"
@@ -89,6 +93,10 @@ struct Dashboard: View {
                     guard !Task.isCancelled else { return }
                     report = fresh
                     if pair.review == true { pending = fresh.review }
+                    else {
+                        alerts.receive(fresh.alerts ?? [], initial: initial)
+                        initial = false
+                    }
                     example = false
                     status = "En directo"
                 } catch {
@@ -98,6 +106,7 @@ struct Dashboard: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
+        .sheet(isPresented: $showingAlerts) { AlertSettings(store: alerts) }
         .sheet(item: $pending) { request in
             if let pair {
                 ReviewSheet(request: request, pair: pair) { result in

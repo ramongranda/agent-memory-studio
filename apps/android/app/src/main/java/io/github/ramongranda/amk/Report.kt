@@ -6,7 +6,7 @@ import org.json.JSONObject
 data class Entry(val label: String, val detail: String, val percent: Int?)
 data class Section(val title: String, val source: String, val rows: List<Entry>)
 data class Review(val id: String, val subject: String)
-data class Report(val at: Long, val sections: List<Section>, val review: Review? = null)
+data class Report(val at: Long, val sections: List<Section>, val review: Review? = null, val alerts: List<StudioAlert> = emptyList())
 
 private val ids = listOf("overview", "memory", "skills", "learning", "agents", "sky", "eval", "governance")
 
@@ -46,5 +46,36 @@ fun readReport(input: InputStream): Report {
             val p = if (r.isNull("percent")) null else (r.get("percent") as Int).also { require(it in 0..100) }
             Entry(r.text("label"), r.text("detail"), p)
         })
-    }, review)
+    }, review, parseAlerts(root.optJSONArray("alerts")))
+}
+
+data class StudioAlert(val agent: String, val kind: String, val status: String, val updated: Long) {
+    val id get() = "$agent/$kind/$status/$updated"
+    val label get() = when (status) {
+        "silent" -> "Sin señal"
+        "interrupted" -> "Seguimiento interrumpido"
+        else -> if (kind == "memory-sync") "Fallo de sincronización de memoria" else "Tarea fallida"
+    }
+}
+
+fun parseAlerts(rows: org.json.JSONArray?): List<StudioAlert> {
+    if (rows == null) return emptyList()
+    require(rows.length() <= 128)
+    return List(rows.length()) { i ->
+        val item = rows.getJSONObject(i)
+        val agent = item.text("agent")
+        val kind = item.text("kind")
+        val status = item.text("status")
+        require(agent in listOf("local","codex","opencode","copilot","claude"))
+        require(kind in listOf("turn","sync","memory-sync","analysis","review","test","build","deploy"))
+        require(status in listOf("failed","silent","interrupted"))
+        val at = item.get("updated")
+        require(at is Int || at is Long)
+        StudioAlert(agent,kind,status,(at as Number).toLong().also { require(it in 1..253402300799L) })
+    }.distinctBy { it.id }
+}
+
+fun shouldNotify(mode: Int, from: Int, until: Int, hour: Int, failed: Boolean): Boolean {
+    val quiet = if (from <= until) hour >= from && hour < until else hour >= from || hour < until
+    return !quiet && (mode == 2 || (mode == 1 && failed))
 }

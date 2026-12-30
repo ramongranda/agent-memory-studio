@@ -63,6 +63,9 @@ fun Reader(state: Session = viewModel()) {
     val scope = rememberCoroutineScope()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val messages = remember { SnackbarHostState() }
+    val alerts = remember { AlertStore(context) }
+    var showAlerts by remember { mutableStateOf(false) }
+    if (showAlerts) AlertSettings(alerts) { showAlerts = false }
     var busy by remember { mutableStateOf(false) }
     fun load(uri: Uri?, pair: Boolean = false) {
         if (busy) return
@@ -108,6 +111,7 @@ fun Reader(state: Session = viewModel()) {
     LaunchedEffect(session) {
         if (session == null) return@LaunchedEffect
         (context as ComponentActivity).lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var initial = true
             while (state.pairing === session) {
                 if (System.currentTimeMillis() / 1000 >= session.expires) {
                     state.connection = "Conexión caducada"
@@ -119,6 +123,10 @@ fun Reader(state: Session = viewModel()) {
                     ensureActive()
                     if (state.pairing !== session) break
                     state.report = fresh
+                    if (!session.reviewEnabled) {
+                        alerts.receive(fresh.alerts, initial)
+                        initial = false
+                    }
                     state.example = false
                     state.connection = "En directo"
                 } catch (e: Exception) {
@@ -181,6 +189,7 @@ fun Reader(state: Session = viewModel()) {
                             onClick = { state.navigate(index); scope.launch { drawer.close() } })
                     }
                 }
+                item { TextButton(onClick = { showAlerts = true; scope.launch { drawer.close() } }) { Text("Notificaciones") } }
                 item { TextButton(onClick = { load(null); scope.launch { drawer.close() } }) { Text("Ver ejemplo") } }
             }
         }

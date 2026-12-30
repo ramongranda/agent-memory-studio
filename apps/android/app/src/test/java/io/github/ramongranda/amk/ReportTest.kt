@@ -23,4 +23,18 @@ class ReportTest {
             assertThrows(Exception::class.java) { readReport(invalid.byteInputStream()) }
         }
     }
+    @Test fun alertPolicy() {
+        assertFalse(shouldNotify(1,22,7,23,true))
+        assertFalse(shouldNotify(2,22,7,6,true))
+        assertTrue(shouldNotify(1,22,7,7,true))
+        assertFalse(shouldNotify(1,22,7,12,false))
+        assertTrue(shouldNotify(2,8,8,8,false))
+        assertFalse(shouldNotify(0,8,8,8,true))
+        val row = org.json.JSONObject().put("agent","local").put("kind","memory-sync")
+            .put("status","failed").put("updated",1)
+        val rows = org.json.JSONArray().put(row).put(row)
+        assertEquals(1,parseAlerts(rows).size)
+        row.put("agent","private")
+        assertThrows(IllegalArgumentException::class.java) { parseAlerts(rows) }
+    }
 }

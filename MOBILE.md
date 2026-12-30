@@ -2,6 +2,14 @@
 
 The Android app uses Kotlin and Jetpack Compose (API 26+). The iPhone and iPad app uses SwiftUI (iOS 17+). Both open the same offline snapshot. The Rust exporter and the two apps run without Python.
 
+## Local notifications
+
+Open **Notificaciones** in the sections menu. Select **Solo fallos** or **Todos los avisos** to request system permission. Delivery starts disabled. Quiet hours use the device clock, default to 22:00–07:00 and can cross midnight. Equal hours disable silence. The history keeps up to 100 observed events even when banners are muted. **Borrar historial** clears the local copy. An active incident can appear again on a new connection.
+
+While connected in the foreground, the first report establishes a baseline. Each later poll can produce one local banner for new matching events. No background service or push provider is involved. Importing files or opening a review session never generates alerts. Each device stores its own preferences and event codes with timestamps. The pairing credential, note text and review subjects stay out of this history.
+
+Live reports may include an optional `alerts` array with up to 128 groups. Each group carries `agent`, `kind`, `status`, `updated` (Unix seconds) and `count`. Readers validate known codes and derive visible messages locally. A missing field on an older server means no alert feed.
+
 ## Read a saved report
 
 1. Open the local dashboard and select **Para móvil**. The browser saves `AMK-movil.json` from `/movil.json`.
