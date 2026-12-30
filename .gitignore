@@ -4,3 +4,8 @@ playwright-report/
 dist/
 build/
 *.pair.json
+
+# Local push configuration
+*.p8
+google-services.json
+*firebase-adminsdk*.json

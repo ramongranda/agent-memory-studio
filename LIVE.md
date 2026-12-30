@@ -94,13 +94,13 @@ Checks are aggregated into ok, error and skip counts. Names and diagnostic detai
 
 1. On a trusted private network choose the computer's private IPv4 address and an unused port. Replace the example address with your own. Create the file in a private folder outside any repository.
 2. Keep the command running. Transfer the generated JSON privately to your device and select **Conectar**. Only open a file from the computer you intend to pair with.
-3. Delete both copies after pairing. Anyone with the file and network access can use its capability until expiry. Close the command with Ctrl+C to revoke access on every device. **Desconectar** stops the local reader only.
+3. Delete both copies after pairing. Anyone with the file and network access can use its capability until expiry. Close the command with Ctrl+C to revoke access on every device. **Desconectar** stops the local reader and requests removal of its active remote subscription.
 
 ```sh
 amk-dashboard pair 192.168.1.20:4699 "$HOME/studio.pair.json"
 ```
 
-Each session uses a fresh TLS certificate and random bearer token. No public or wildcard IPv4 bind is accepted. The dashboard itself stays on loopback. The pairing listener only serves the mobile report at `GET /v1/mobile` and rejects decisions in read mode. The report includes activity labels and aggregate DevOps counts in **Agentes**. The mobile app polls every five seconds in the foreground for up to an hour. When disconnected it retains the last report in memory and marks the connection state. File import remains available independently.
+Each session uses a fresh TLS certificate and random bearer token. No public or wildcard IPv4 bind is accepted. The dashboard itself stays on loopback. The pairing listener serves the mobile report at `GET /v1/mobile` and accepts optional [background alert registrations](MOBILE.md#background-alerts) at `POST /v1/push`. Read mode rejects decisions. The report includes activity labels and aggregate DevOps counts in **Agentes**. The mobile app polls every five seconds in the foreground for up to an hour. When disconnected it retains the last report in memory and marks the connection state. File import remains available independently.
 
 For a USB-connected test Android device, use `adb reverse tcp:4699 tcp:4699` and bind Studio to `127.0.0.1:4699`. Remove the forwarding rule with `adb reverse --remove tcp:4699` afterwards.
 

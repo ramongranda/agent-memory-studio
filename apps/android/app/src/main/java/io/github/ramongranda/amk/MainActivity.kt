@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
 }
 
 class Session : ViewModel() {
-    var pairing by mutableStateOf<Pairing?>(null)
+    var pairing by mutableStateOf(Background.local ?: Background.remote)
     var connection by mutableStateOf("")
     var report by mutableStateOf<Report?>(null)
     var example by mutableStateOf(true)
@@ -63,9 +63,9 @@ fun Reader(state: Session = viewModel()) {
     val scope = rememberCoroutineScope()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val messages = remember { SnackbarHostState() }
-    val alerts = remember { AlertStore(context) }
+    val alerts = remember { Background.store(context) }
     var showAlerts by remember { mutableStateOf(false) }
-    if (showAlerts) AlertSettings(alerts) { showAlerts = false }
+    if (showAlerts) AlertSettings(alerts,state.pairing) { showAlerts = false }
     var busy by remember { mutableStateOf(false) }
     fun load(uri: Uri?, pair: Boolean = false) {
         if (busy) return
@@ -85,6 +85,7 @@ fun Reader(state: Session = viewModel()) {
                             Pairing(buffer.copyOf(n))
                         }
                     }
+                    Background.stop(context)
                     state.pairing = session
                     state.connection = "Conectando…"
                     return@launch
@@ -94,6 +95,7 @@ fun Reader(state: Session = viewModel()) {
                         else requireNotNull(context.contentResolver.openInputStream(uri))
                     stream.use(::readReport)
                 }
+                Background.stop(context)
                 state.pairing = null
                 state.connection = ""
                 state.report = parsed
@@ -115,6 +117,7 @@ fun Reader(state: Session = viewModel()) {
             while (state.pairing === session) {
                 if (System.currentTimeMillis() / 1000 >= session.expires) {
                     state.connection = "Conexión caducada"
+                    Background.stop(context)
                     state.pairing = null
                     break
                 }
@@ -123,7 +126,7 @@ fun Reader(state: Session = viewModel()) {
                     ensureActive()
                     if (state.pairing !== session) break
                     state.report = fresh
-                    if (!session.reviewEnabled) {
+                    if (!session.reviewEnabled && Background.local !== session) {
                         alerts.receive(fresh.alerts, initial)
                         initial = false
                     }
@@ -140,7 +143,7 @@ fun Reader(state: Session = viewModel()) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) load(uri)
     }
-    LaunchedEffect(Unit) { if (state.report == null) load(null) }
+    LaunchedEffect(Unit) { if (state.report == null && state.pairing == null) load(null) }
     val report = state.report
     val pending = report?.review
     if (pending != null && session?.reviewEnabled == true && state.connection == "En directo") {
@@ -202,7 +205,7 @@ fun Reader(state: Session = viewModel()) {
             }, actions = {
                 TextButton(enabled = !busy, onClick = {
                     if (state.pairing == null) pairPicker.launch(arrayOf("application/json","text/plain"))
-                    else { state.pairing = null; state.connection = "Desconectado" }
+                    else { Background.stop(context); state.pairing = null; state.connection = "Desconectado" }
                 }) { Text(if (state.pairing == null) "Conectar" else "Desconectar") }
                 TextButton(enabled = !busy, onClick = { picker.launch(arrayOf("application/json","text/plain")) }) {
                     Icon(Icons.Default.Add, contentDescription = null)

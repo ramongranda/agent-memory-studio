@@ -5,6 +5,7 @@ struct Pairing: Decodable, Sendable {
     let schema, host, token: String
     let certificate: Data
     let review: Bool?
+    let push: [String]?
     let port, expires: Int
     func decide(_ pending: Report.Review, approve: Bool) async throws {
         let choice = approve ? "approve" : "reject"

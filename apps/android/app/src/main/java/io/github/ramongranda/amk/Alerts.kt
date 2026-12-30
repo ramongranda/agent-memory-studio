@@ -35,6 +35,7 @@ class AlertStore(private val context: Context) {
 
     fun save() {
         prefs.edit().putInt("mode",mode).putInt("from",from).putInt("until",until).apply()
+        Background.refresh(context)
     }
 
     fun clear() {
@@ -74,7 +75,8 @@ private fun Hour(label: String, value: Int, update: (Int) -> Unit) {
 }
 
 @Composable
-fun AlertSettings(store: AlertStore, close: () -> Unit) {
+fun AlertSettings(store: AlertStore, session: Pairing?, close: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var denied by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         denied = !allowed
@@ -82,7 +84,7 @@ fun AlertSettings(store: AlertStore, close: () -> Unit) {
     }
     AlertDialog(onDismissRequest=close, title={ Text("Notificaciones") }, text={
         LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            item { Text("Avisos locales durante la conexión en primer plano.") }
+            item { Text("Elige la prioridad y, si quieres, activa el segundo plano durante la conexión.") }
             items(3) { i ->
                 TextButton(onClick={
                     store.mode=i
@@ -91,6 +93,17 @@ fun AlertSettings(store: AlertStore, close: () -> Unit) {
                     if (i>0 && Build.VERSION.SDK_INT>=33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }) { Text((if (store.mode==i) "✓ " else "")+listOf("Desactivados","Solo fallos","Todos los avisos")[i]) }
             }
+            if (session != null && !session.reviewEnabled && store.mode>0) item {
+                Text("Segundo plano hasta que caduque la conexión")
+                if (Background.local != null || Background.remote != null) {
+                    TextButton(onClick={Background.stop(context)}) {Text("Detener avisos en segundo plano")}
+                } else {
+                    TextButton(onClick={Background.watch(context,session)}) {Text("Mantener conexión local")}
+                    if (session.pushAvailable) Text("Google y el equipo emparejado recibirán el identificador de entrega.")
+                    if (session.pushAvailable) TextButton(onClick={Background.connect(context,session)}) {Text("Permitir envío genérico por Google")}
+                }
+            }
+            if (Background.message.isNotEmpty()) item { Text(Background.message) }
             if (denied) item { Text("Permiso denegado. Revisa los ajustes del sistema.") }
             item { Text("Silencio local. Horas iguales desactivan el silencio.") }
             item { Hour("Desde",store.from) { store.from=it; store.save() } }

@@ -5,7 +5,8 @@ final class BannerDelegate: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .list])
+        if notification.request.trigger is UNPushNotificationTrigger { completionHandler([]) }
+        else { completionHandler([.banner, .list]) }
     }
 }
 
@@ -69,6 +70,8 @@ final class AlertStore: ObservableObject {
 
 struct AlertSettings: View {
     @ObservedObject var store: AlertStore
+    let pair: Pairing?
+    @EnvironmentObject private var push: PushDelegate
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
@@ -80,7 +83,7 @@ struct AlertSettings: View {
                         Text("Todos los avisos").tag(2)
                     }
                     if store.denied { Text("Permiso denegado. Revisa los ajustes del sistema.") }
-                } footer: { Text("Avisos locales durante la conexión en primer plano.") }
+                } footer: { Text("Los avisos locales funcionan en primer plano. Apple permite recibirlos con la aplicación cerrada.") }
                 Section {
                     Picker("Desde", selection: $store.start) {
                         ForEach(0..<24, id: \.self) { Text("\($0):00").tag($0) }
@@ -89,6 +92,14 @@ struct AlertSettings: View {
                         ForEach(0..<24, id: \.self) { Text("\($0):00").tag($0) }
                     }
                 } header: { Text("Silencio local") } footer: { Text("Horas iguales desactivan el silencio.") }
+                Section("Segundo plano") {
+                    if let pair, pair.supportsAPNs, store.mode > 0 {
+                        if push.active { Button("Desactivar avisos de Apple") { push.stop() } }
+                        else { Button("Permitir envío genérico por Apple") { push.activate(pair,store) } }
+                        Text("Comparte el identificador de entrega con el equipo emparejado hasta que caduque la conexión.")
+                    } else { Text("Requiere avisos activados y una conexión con APNs configurado.") }
+                    if !push.message.isEmpty { Text(push.message) }
+                }
                 Section("Historial") {
                     Button("Borrar historial", role: .destructive, action: store.clear)
                     ForEach(store.history) { row in

@@ -50,7 +50,12 @@ pub async fn serve(args: &[String], review: bool) -> Result<(), Box<dyn std::err
     let mut secret = [0; 32];
     getrandom::fill(&mut secret).map_err(|_| "OS random source unavailable")?;
     let token = URL_SAFE_NO_PAD.encode(secret);
-    let pair = serde_json::json!({"schema":"agent.pair.v1","review":review,"host":bound.ip().to_string(),"port":bound.port(),
+    let push = if review {
+        crate::push::Push::default()
+    } else {
+        crate::push::Push::new()
+    };
+    let pair = serde_json::json!({"schema":"agent.pair.v1","push":push.channels(),"review":review,"host":bound.ip().to_string(),"port":bound.port(),
         "certificate":STANDARD.encode(cert.der()),"token":token,"expires":params.not_after.unix_timestamp()});
     let mut options = std::fs::OpenOptions::new();
     options.create_new(true).write(true);
@@ -73,6 +78,8 @@ pub async fn serve(args: &[String], review: bool) -> Result<(), Box<dyn std::err
     let auth = expected.clone();
     let decision = answered.clone();
     let deadline = tokio::time::Instant::now() + Duration::from_secs(duration as u64);
+    let push_auth = auth.clone();
+    let registrations = push.clone();
     let app =
         Router::new()
             .route(
@@ -132,10 +139,30 @@ pub async fn serve(args: &[String], review: bool) -> Result<(), Box<dyn std::err
                     },
                 ),
             );
+    let app = if review {
+        app
+    } else {
+        app.route(
+            "/v1/push",
+            post(
+                move |headers: HeaderMap, body: axum::body::Bytes| async move {
+                    if !authorized(&headers, &push_auth) {
+                        return StatusCode::UNAUTHORIZED;
+                    }
+                    if tokio::time::Instant::now() >= deadline {
+                        return StatusCode::GONE;
+                    }
+                    registrations.update(&body)
+                },
+            )
+            .layer(axum::extract::DefaultBodyLimit::max(8192)),
+        )
+    };
     let server = axum_server::from_tcp_rustls(listener, tls)?.serve(app.into_make_service());
     tokio::pin!(server);
     println!("Studio HTTPS {bound} · {duration} s · Ctrl+C to revoke. Transfer the private pairing file and delete both copies.");
     tokio::select! {
+        _=push.monitor()=>return Err("Push monitor unavailable".into()),
         result=&mut server=>{result?;if review{return Err("Review stopped".into())}},
         _=tokio::time::sleep_until(deadline)=>{if review{return Err("Review expired".into())}},
         _=tokio::signal::ctrl_c()=>{if review{return Err("Review cancelled".into())}},

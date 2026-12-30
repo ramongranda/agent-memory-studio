@@ -3,12 +3,14 @@ import UniformTypeIdentifiers
 
 @main
 struct AMKApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var push
     var body: some Scene {
-        WindowGroup { Dashboard() }
+        WindowGroup { Dashboard().environmentObject(push) }
     }
 }
 
 struct Dashboard: View {
+    @EnvironmentObject private var push: PushDelegate
     @State private var report: Report?
     @StateObject private var alerts = AlertStore()
     @State private var showingAlerts = false
@@ -106,7 +108,9 @@ struct Dashboard: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-        .sheet(isPresented: $showingAlerts) { AlertSettings(store: alerts) }
+        .onChange(of: pair?.token) { _,_ in push.stop() }
+        .onChange(of: [alerts.mode,alerts.start,alerts.end]) { _,_ in push.update() }
+        .sheet(isPresented: $showingAlerts) { AlertSettings(store: alerts, pair: pair).environmentObject(push) }
         .sheet(item: $pending) { request in
             if let pair {
                 ReviewSheet(request: request, pair: pair) { result in

@@ -8,6 +8,7 @@ Connect [Codex, GitHub Copilot CLI, Claude Code or OpenCode](LIVE.md#automatic-t
 See [agent diagnostics](LIVE.md#agent-diagnostics) to check detection, configuration, Codex permissions and recent activity.
 Use the [notification center](LIVE.md#notification-center) for failed tasks, missing signals and possible memory conflicts.
 Set [quiet hours and local notification priority](LIVE.md#delivery-and-history) on desktop or in the [mobile readers](MOBILE.md#local-notifications).
+For alerts with the app dismissed, see [Android local monitoring and optional APNs or FCM delivery](MOBILE.md#background-alerts).
 
 ## Agent ecosystem
 
