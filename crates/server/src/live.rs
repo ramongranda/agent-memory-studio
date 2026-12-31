@@ -204,7 +204,21 @@ pub fn snapshot(data: &Value) -> Value {
             signals[agent] = row.clone();
         }
     }
-    let alerts = alerts(&tasks, &signals);
+    let mut alerts = alerts(&tasks, &signals);
+    if let Some(ref report) = router_report {
+        let router_errors = report["checks"]["error"].as_u64().unwrap_or(0);
+        let router_failovers = report["stats"]["failovers"].as_u64().unwrap_or(0);
+        let count = router_errors + router_failovers;
+        if count > 0 {
+            alerts.push(json!({
+                "agent": "local",
+                "kind": "analysis",
+                "status": "failed",
+                "updated": modified(&router_file).map(|t| t as i64).unwrap_or(at),
+                "count": count
+            }));
+        }
+    }
     tasks.truncate(32);
     json!({"schema":"agent.live.v1","at":at,"alerts":alerts,"signals":signals,"tasks":tasks,"sources":{
         "amk":{"available":repos.amk.join("skills").is_dir(),"skills":skills("amk-"),"audit":data["modified"]},

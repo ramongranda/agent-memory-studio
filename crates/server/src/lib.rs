@@ -20,6 +20,29 @@ pub async fn paired_report() -> Value {
     if !checks.is_null() {
         rows.push(json!({"label":"DevOps · Último diagnóstico","detail":format!("{} correctas · {} errores · {} omitidas",checks["ok"],checks["error"],checks["skip"]),"percent":null}));
     }
+    let router = &live["sources"]["router"]["report"];
+    if !router.is_null() {
+        let healthy = router["providers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|p| p["healthy"] == true)
+            .count();
+        let models: u64 = router["providers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| p["model_count"].as_u64())
+            .sum();
+        let saved = router["stats"]["estimated_tokens_saved"]
+            .as_u64()
+            .unwrap_or(0);
+        rows.push(json!({
+            "label":"Model Router · Evaluación",
+            "detail":format!("{healthy} proveedores · {models} modelos · {saved} tokens ahorrados"),
+            "percent":null
+        }));
+    }
     for task in live["tasks"].as_array().into_iter().flatten() {
         let status = match task["status"].as_str() {
             Some("running") => "En ejecución",
