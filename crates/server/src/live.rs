@@ -120,6 +120,59 @@ fn modified(path: &Path) -> Option<u64> {
         .ok()
         .map(|t| t.as_secs())
 }
+fn router(report: &Value) -> Option<Value> {
+    if report["schema"].as_str() != Some("agent.router.v1") {
+        return None;
+    }
+    let checks = devops(report)?;
+    let providers: Vec<Value> = report["providers"]
+        .as_array()?
+        .iter()
+        .filter_map(|p| {
+            Some(json!({
+                "id": p["id"].as_str()?,
+                "auth_mode": p["auth_mode"].as_str()?,
+                "healthy": p["healthy"].as_bool()?,
+                "model_count": p["model_count"].as_u64()?
+            }))
+        })
+        .collect();
+    let mut tasks = serde_json::Map::new();
+    if let Some(obj) = report["tasks"].as_object() {
+        for (k, v) in obj.iter().take(32) {
+            if k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                tasks.insert(
+                    k.clone(),
+                    v.as_str()
+                        .map(|s| Value::String(s.to_string()))
+                        .unwrap_or(Value::Null),
+                );
+            }
+        }
+    }
+    let stats = &report["stats"];
+    Some(json!({
+        "ok": report["ok"].as_bool().unwrap_or(false),
+        "amk_memory_connected": report["amk_memory_connected"].as_bool().unwrap_or(false),
+        "checks": checks,
+        "providers": providers,
+        "lanes": {
+            "fast": report["lanes"]["fast"].as_str(),
+            "balanced": report["lanes"]["balanced"].as_str(),
+            "reasoning": report["lanes"]["reasoning"].as_str(),
+            "vision": report["lanes"]["vision"].as_str(),
+        },
+        "tasks": Value::Object(tasks),
+        "stats": {
+            "requests": stats["requests"].as_u64().unwrap_or(0),
+            "cache_pinned": stats["cache_pinned"].as_u64().unwrap_or(0),
+            "escalations": stats["escalations"].as_u64().unwrap_or(0),
+            "failovers": stats["failovers"].as_u64().unwrap_or(0),
+            "estimated_tokens_saved": stats["estimated_tokens_saved"].as_u64().unwrap_or(0),
+        }
+    }))
+}
+
 pub fn snapshot(data: &Value) -> Value {
     let at = now();
     let repos = repositories();
@@ -127,6 +180,10 @@ pub fn snapshot(data: &Value) -> Value {
         .map(PathBuf::from)
         .unwrap_or_else(|| state().join("devops.json"));
     let checks = load(&file).and_then(|v| devops(&v));
+    let router_file = std::env::var_os("STUDIO_ROUTER_REPORT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| state().join("router.json"));
+    let router_report = load(&router_file).and_then(|v| router(&v));
     let skills = |prefix: &str| {
         data["skills"]
             .as_array()
@@ -152,7 +209,8 @@ pub fn snapshot(data: &Value) -> Value {
     json!({"schema":"agent.live.v1","at":at,"alerts":alerts,"signals":signals,"tasks":tasks,"sources":{
         "amk":{"available":repos.amk.join("skills").is_dir(),"skills":skills("amk-"),"audit":data["modified"]},
         "sky":{"available":repos.sky.join("skills").is_dir(),"skills":skills("skyvektor-"),"runs":data["runs"].as_array().map_or(0,Vec::len),"modified":modified(&repos.sky.join("target/matrix-scripted.jsonl"))},
-        "devops":{"checks":checks,"modified":modified(&file)}
+        "devops":{"checks":checks,"modified":modified(&file)},
+        "router":{"report":router_report,"modified":modified(&router_file)}
     }})
 }
 
@@ -244,5 +302,26 @@ mod tests {
             1
         );
         assert_eq!(alerts(&rows, &json!({"codex":{"status":"done"}})).len(), 1);
+    }
+    #[test]
+    fn parses_router_report_and_strips_extra_fields() {
+        let valid = json!({
+            "schema": "agent.router.v1",
+            "ok": true,
+            "amk_memory_connected": true,
+            "secret_field": "should-not-leak",
+            "checks": [{"name": "OpenAI", "status": "ok", "detail": "2 models"}],
+            "providers": [{"id": "openai", "auth_mode": "keyring", "healthy": true, "model_count": 2}],
+            "lanes": {"fast": "openai/gpt-5-mini", "balanced": "openai/gpt-5", "reasoning": "openai/o3", "vision": "openai/gpt-5"},
+            "tasks": {"coding": "openai/gpt-5", "atlassian": "openai/gpt-5", "bad-key!": "ignored"},
+            "stats": {"requests": 4, "cache_pinned": 2, "escalations": 1, "failovers": 0, "estimated_tokens_saved": 1500}
+        });
+        let parsed = router(&valid).expect("valid agent.router.v1");
+        assert!(!parsed.to_string().contains("should-not-leak"));
+        assert_eq!(parsed["amk_memory_connected"], true);
+        assert_eq!(parsed["tasks"]["atlassian"], "openai/gpt-5");
+        assert!(parsed["tasks"].get("bad-key!").is_none());
+        assert_eq!(parsed["stats"]["estimated_tokens_saved"], 1500);
+        assert!(router(&json!({"schema": "other"})).is_none());
     }
 }

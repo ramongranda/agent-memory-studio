@@ -690,6 +690,34 @@ type Live = {
       checks: null | { ok: number; error: number; skip: number };
       modified: number | null;
     };
+    router?: {
+      report: null | {
+        ok: boolean;
+        amk_memory_connected: boolean;
+        checks: { ok: number; error: number; skip: number };
+        providers: {
+          id: string;
+          auth_mode: string;
+          healthy: boolean;
+          model_count: number;
+        }[];
+        lanes: {
+          fast: string | null;
+          balanced: string | null;
+          reasoning: string | null;
+          vision: string | null;
+        };
+        tasks: Record<string, string | null>;
+        stats: {
+          requests: number;
+          cache_pinned: number;
+          escalations: number;
+          failovers: number;
+          estimated_tokens_saved: number;
+        };
+      };
+      modified: number | null;
+    };
   };
   tasks: {
     agent: string;
@@ -951,6 +979,12 @@ function Activity({ compact = false }: { compact?: boolean }) {
   const active = live?.tasks.filter((t) => t.status === "running").length ?? 0;
   const sources = live?.sources;
   const checks = sources?.devops.checks;
+  const routerReport = sources?.router?.report ?? null;
+  const routerModels =
+    routerReport?.providers.reduce((sum, p) => sum + p.model_count, 0) ?? 0;
+  const routerHealthy =
+    routerReport?.providers.filter((p) => p.healthy).length ?? 0;
+  const routerTasks = routerReport ? Object.entries(routerReport.tasks) : [];
   return (
     <Card
       title="Actividad de agentes"
@@ -1023,7 +1057,53 @@ function Activity({ compact = false }: { compact?: boolean }) {
                       : "Importa el informe de doctor"}
                   </small>
                 </div>
+                <div>
+                  <b>Agent Model Router</b>
+                  <p>
+                    {routerReport
+                      ? routerHealthy +
+                        " proveedores · " +
+                        routerModels +
+                        " modelos"
+                      : "Sin evaluación publicada"}
+                  </p>
+                  <small>
+                    {routerReport
+                      ? routerReport.stats.estimated_tokens_saved +
+                        " tokens ahorrados · " +
+                        (routerReport.amk_memory_connected
+                          ? "AMK conectado"
+                          : "AMK local")
+                      : "Ejecuta amr doctor --publish"}
+                  </small>
+                </div>
               </div>
+              {routerReport && routerTasks.length > 0 && (
+                <details className="detail">
+                  <summary>
+                    Evaluación de modelos por tarea ({routerTasks.length}{" "}
+                    tareas)
+                  </summary>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Tarea</th>
+                          <th>Mejor modelo evaluado</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {routerTasks.map(([taskSlug, chosen]) => (
+                          <tr key={taskSlug}>
+                            <td>{taskSlug}</td>
+                            <td>{chosen ?? "Sin modelo disponible"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
               <div className="row activity-controls">
                 <h3>Últimas 24 horas</h3>
                 <select

@@ -20,6 +20,7 @@ Agent is a family of tools for coding agents. Choose the components that fit you
 | [SkyVektor](https://github.com/ramongranda/skyvektor) | Test desktop workflows in a simulator and compare scripted runs. |
 | [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) **(this repository)** | Monitor Agent activity on the web, Windows, Linux and macOS. Pair Android or iOS for live reports and individual reviews. |
 | [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit) | Connect agents to Jenkins, Jira, Confluence, GitHub Actions and SonarQube through MCP. |
+| [Agent Model Router](https://github.com/ramongranda/agent-model-router) | Zero-config Rust local model router with auto-discovery and 16-task evaluation across connected providers. |
 
 Studio reads local reports from AMK and SkyVektor. The optional AMK CLI supplies scoped data to the web panel. The mobile readers support offline files and temporary live sessions. DevOps Kit runs separately.
 
