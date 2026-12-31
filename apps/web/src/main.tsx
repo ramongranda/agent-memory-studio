@@ -990,6 +990,12 @@ function Activity({ compact = false }: { compact?: boolean }) {
   const routerHealthy =
     routerReport?.providers.filter((p) => p.healthy).length ?? 0;
   const routerTasks = routerReport ? Object.entries(routerReport.tasks) : [];
+  const routerModes: Record<string, string> = {
+    economy: "Ahorro",
+    balanced: "Equilibrado",
+    quality: "Calidad",
+    military: "Grado militar",
+  };
   async function reevaluateRouter() {
     setRouterBusy(true);
     setRouterMsg(null);
@@ -1100,6 +1106,9 @@ function Activity({ compact = false }: { compact?: boolean }) {
                     {routerReport
                       ? routerReport.stats.estimated_tokens_saved +
                         " tokens ahorrados · " +
+                        (routerModes[routerReport.mode ?? "balanced"] ??
+                          "Equilibrado") +
+                        " · " +
                         (routerReport.hybrid_ecc !== false
                           ? "Híbrido ECC"
                           : "Estándar") +
@@ -1109,7 +1118,7 @@ function Activity({ compact = false }: { compact?: boolean }) {
                           : "AMK local")
                       : "Ejecuta amr evaluate --publish"}
                   </small>
-                  <div className="row">
+                  <div className="row router-controls">
                     <select
                       aria-label="Prioridad calidad o coste del router"
                       value={routerMode}
@@ -1119,6 +1128,7 @@ function Activity({ compact = false }: { compact?: boolean }) {
                       <option value="economy">Ahorro</option>
                       <option value="balanced">Equilibrado</option>
                       <option value="quality">Calidad</option>
+                      <option value="military">Grado militar</option>
                     </select>
                     <button
                       type="button"

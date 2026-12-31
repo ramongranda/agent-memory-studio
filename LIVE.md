@@ -90,7 +90,7 @@ mkdir -p "$HOME/.agent-memory-studio"
 
 Checks are aggregated into ok, error and skip counts. Names and diagnostic details are omitted. An unsuccessful exit can still produce a valid diagnostic. The dashboard does not contact the services or read their tokens.
 
-For [Agent Model Router](https://github.com/ramongranda/agent-model-router), run `amr doctor --publish` (or start `amr serve`) to write a sanitized `agent.router.v1` snapshot to `~/.agent-memory-studio/router.json` (or set `STUDIO_ROUTER_REPORT`). Studio displays connected providers, discovered models, the 16-task evaluation matrix, AMK memory link and estimated token savings in **Agentes** and in paired mobile snapshots.
+For [Agent Model Router](https://github.com/ramongranda/agent-model-router), run `amr doctor --publish` (or start `amr serve`) to write a sanitized `agent.router.v1` snapshot to `~/.agent-memory-studio/router.json` (or set `STUDIO_ROUTER_REPORT`). Studio displays connected providers, discovered models, the active mode, the 16-task evaluation matrix, AMK memory link and estimated token savings in **Agentes** and in paired mobile snapshots. The **Reevaluar modelos** control in **Agentes** (`POST /api/v1/router/reevaluate`, requiring `x-amk-dashboard: 1`) lets you re-run `amr evaluate --mode <mode> --publish` on demand across all four optimization modes: `economy` (**Ahorro**), `balanced` (**Equilibrado**), `quality` (**Calidad**), and `military` (**Grado militar**, prioritizing maximum quality and full ECC verification over cost or latency).
 
 ## Pair an Android or iOS reader
 

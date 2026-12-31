@@ -927,6 +927,10 @@ dialog > .row:first-child {
   border-radius: var(--s3);
   background: var(--bg);
 }
+.router-controls {
+  flex-wrap: wrap;
+  margin-top: var(--s3);
+}
 .activity-controls,
 .task {
   display: flex;

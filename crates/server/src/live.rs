@@ -153,7 +153,7 @@ fn router(report: &Value) -> Option<Value> {
     let stats = &report["stats"];
     let mode = report["mode"]
         .as_str()
-        .filter(|m| matches!(*m, "economy" | "balanced" | "quality"))
+        .filter(|m| matches!(*m, "economy" | "balanced" | "quality" | "military"))
         .unwrap_or("balanced");
     Some(json!({
         "ok": report["ok"].as_bool().unwrap_or(false),
@@ -180,7 +180,7 @@ fn router(report: &Value) -> Option<Value> {
 }
 
 pub async fn reevaluate_router(mode: &str, benchmark: bool) -> Result<Value, String> {
-    if !matches!(mode, "economy" | "balanced" | "quality") {
+    if !matches!(mode, "economy" | "balanced" | "quality" | "military") {
         return Err("Modo no válido".to_string());
     }
     let mut cmd = tokio::process::Command::new("amr");
@@ -358,6 +358,7 @@ mod tests {
         let valid = json!({
             "schema": "agent.router.v1",
             "ok": true,
+            "mode": "military",
             "amk_memory_connected": true,
             "secret_field": "should-not-leak",
             "checks": [{"name": "OpenAI", "status": "ok", "detail": "2 models"}],
@@ -368,10 +369,16 @@ mod tests {
         });
         let parsed = router(&valid).expect("valid agent.router.v1");
         assert!(!parsed.to_string().contains("should-not-leak"));
+        assert_eq!(parsed["mode"], "military");
         assert_eq!(parsed["amk_memory_connected"], true);
         assert_eq!(parsed["tasks"]["atlassian"], "openai/gpt-5");
         assert!(parsed["tasks"].get("bad-key!").is_none());
         assert_eq!(parsed["stats"]["estimated_tokens_saved"], 1500);
+
+        let mut unknown_mode = valid;
+        unknown_mode["mode"] = json!("turbo");
+        let fallback = router(&unknown_mode).expect("valid report with unknown mode");
+        assert_eq!(fallback["mode"], "balanced");
         assert!(router(&json!({"schema": "other"})).is_none());
     }
 }
