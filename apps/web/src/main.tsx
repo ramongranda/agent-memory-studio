@@ -693,6 +693,8 @@ type Live = {
     router?: {
       report: null | {
         ok: boolean;
+        mode?: string;
+        hybrid_ecc?: boolean;
         amk_memory_connected: boolean;
         checks: { ok: number; error: number; skip: number };
         providers: {
@@ -977,6 +979,9 @@ function Activity({ compact = false }: { compact?: boolean }) {
   const [filter, setFilter] = useState("");
   const tasks = live?.tasks.filter((t) => !filter || t.status === filter) ?? [];
   const active = live?.tasks.filter((t) => t.status === "running").length ?? 0;
+  const [routerMode, setRouterMode] = useState("balanced");
+  const [routerBusy, setRouterBusy] = useState(false);
+  const [routerMsg, setRouterMsg] = useState<string | null>(null);
   const sources = live?.sources;
   const checks = sources?.devops.checks;
   const routerReport = sources?.router?.report ?? null;
@@ -985,6 +990,30 @@ function Activity({ compact = false }: { compact?: boolean }) {
   const routerHealthy =
     routerReport?.providers.filter((p) => p.healthy).length ?? 0;
   const routerTasks = routerReport ? Object.entries(routerReport.tasks) : [];
+  async function reevaluateRouter() {
+    setRouterBusy(true);
+    setRouterMsg(null);
+    try {
+      const res = await fetch("/api/v1/router/reevaluate", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-amk-dashboard": "1",
+        },
+        body: JSON.stringify({ mode: routerMode, benchmark: false }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRouterMsg(data.error || "No se pudo reevaluar con amr");
+      } else {
+        setRouterMsg("Evaluación híbrida ECC actualizada");
+      }
+    } catch {
+      setRouterMsg("No se pudo conectar con el servidor local");
+    } finally {
+      setRouterBusy(false);
+    }
+  }
   return (
     <Card
       title="Actividad de agentes"
@@ -1071,11 +1100,36 @@ function Activity({ compact = false }: { compact?: boolean }) {
                     {routerReport
                       ? routerReport.stats.estimated_tokens_saved +
                         " tokens ahorrados · " +
+                        (routerReport.hybrid_ecc !== false
+                          ? "Híbrido ECC"
+                          : "Estándar") +
+                        " · " +
                         (routerReport.amk_memory_connected
                           ? "AMK conectado"
                           : "AMK local")
-                      : "Ejecuta amr doctor --publish"}
+                      : "Ejecuta amr evaluate --publish"}
                   </small>
+                  <div className="row">
+                    <select
+                      aria-label="Prioridad calidad o coste del router"
+                      value={routerMode}
+                      onChange={(e) => setRouterMode(e.target.value)}
+                      disabled={routerBusy}
+                    >
+                      <option value="economy">Ahorro</option>
+                      <option value="balanced">Equilibrado</option>
+                      <option value="quality">Calidad</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={reevaluateRouter}
+                      disabled={routerBusy}
+                    >
+                      {routerBusy ? "Reevaluando…" : "Reevaluar modelos"}
+                    </button>
+                  </div>
+                  {routerMsg && <small>{routerMsg}</small>}
                 </div>
               </div>
               {routerReport && routerTasks.length > 0 && (

@@ -176,6 +176,20 @@ async fn page(State(limit): State<Arc<Semaphore>>, req: Request) -> Result<Respo
     }
 }
 
+async fn reevaluate_router(
+    axum::Json(body): axum::Json<Value>,
+) -> Result<axum::Json<Value>, (StatusCode, axum::Json<Value>)> {
+    let mode = body["mode"].as_str().unwrap_or("balanced");
+    let benchmark = body["benchmark"].as_bool().unwrap_or(false);
+    match live::reevaluate_router(mode, benchmark).await {
+        Ok(report) => Ok(axum::Json(json!({"ok": true, "report": report}))),
+        Err(message) => Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            axum::Json(json!({"ok": false, "error": message})),
+        )),
+    }
+}
+
 pub async fn start(
     port: u16,
 ) -> std::io::Result<(String, tokio::task::JoinHandle<std::io::Result<()>>)> {
@@ -191,6 +205,10 @@ pub async fn start(
         .route("/movil.json", get(page))
         .route("/informe.html", get(page))
         .with_state(Arc::new(Semaphore::new(2)))
+        .route(
+            "/api/v1/router/reevaluate",
+            axum::routing::post(reevaluate_router),
+        )
         .merge(qr::routes())
         .layer(middleware::from_fn_with_state(host.clone(), guard));
     Ok((

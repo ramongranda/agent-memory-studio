@@ -151,8 +151,14 @@ fn router(report: &Value) -> Option<Value> {
         }
     }
     let stats = &report["stats"];
+    let mode = report["mode"]
+        .as_str()
+        .filter(|m| matches!(*m, "economy" | "balanced" | "quality"))
+        .unwrap_or("balanced");
     Some(json!({
         "ok": report["ok"].as_bool().unwrap_or(false),
+        "mode": mode,
+        "hybrid_ecc": report["hybrid_ecc"].as_bool().unwrap_or(true),
         "amk_memory_connected": report["amk_memory_connected"].as_bool().unwrap_or(false),
         "checks": checks,
         "providers": providers,
@@ -171,6 +177,36 @@ fn router(report: &Value) -> Option<Value> {
             "estimated_tokens_saved": stats["estimated_tokens_saved"].as_u64().unwrap_or(0),
         }
     }))
+}
+
+pub async fn reevaluate_router(mode: &str, benchmark: bool) -> Result<Value, String> {
+    if !matches!(mode, "economy" | "balanced" | "quality") {
+        return Err("Modo no válido".to_string());
+    }
+    let mut cmd = tokio::process::Command::new("amr");
+    cmd.args(["evaluate", "--mode", mode, "--publish"]);
+    if benchmark {
+        cmd.arg("--benchmark");
+    } else {
+        cmd.arg("--no-benchmark");
+    }
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    let out = tokio::time::timeout(Duration::from_secs(25), cmd.status())
+        .await
+        .map_err(|_| "Tiempo agotado al ejecutar amr".to_string())?
+        .map_err(|_| "Binario amr no encontrado en PATH".to_string())?;
+    if !out.success() {
+        return Err("amr evaluate devolvió un error".to_string());
+    }
+    let router_file = std::env::var_os("STUDIO_ROUTER_REPORT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| state().join("router.json"));
+    load(&router_file)
+        .and_then(|v| router(&v))
+        .ok_or_else(|| "No se pudo leer router.json tras reevaluar".to_string())
 }
 
 pub fn snapshot(data: &Value) -> Value {
